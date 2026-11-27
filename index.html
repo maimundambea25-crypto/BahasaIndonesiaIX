@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CBT &amp; LKS SAS Bahasa Indonesia Kelas IX — MTs Terpadu Al Ishlah Gorontalo</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) untuk Ekspor Rekap Nilai, LKS Siswa & Analisis Butir Soal ke Excel -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .exam-protected {
+      user-select: none;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+    }
+    /* Custom scrollbar lembut */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Mode Cetak / PDF Master LKS */
+    @media print {
+      body * { visibility: hidden; }
+      #print-area-lks, #print-area-lks * { visibility: visible; }
+      #print-area-lks {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .no-print { display: none !important; }
+      .lks-item { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- HEADER UTAMA MADRASAH (LOGO BERDAMPINGAN & BERADA DI TENGAH)          -->
+  <!-- ===================================================================== -->
+  <header id="main-header" class="bg-gradient-to-r from-emerald-950 via-emerald-900 to-emerald-800 text-white shadow-lg border-b-4 border-amber-400">
+    <div class="max-w-7xl mx-auto px-4 py-4 sm:py-5 flex flex-col items-center text-center gap-3">
+      <!-- Kedua Logo Berdampingan di Tengah Tanpa Mengubah Gambar Asli -->
+      <div class="flex items-center justify-center gap-3 sm:gap-5">
+        <!-- Logo Madrasah (Memuat file PNG asli jika tersedia, dengan fallback vektor presisi) -->
+        <div class="bg-white rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-md flex items-center justify-center">
+          <img
+            src="logo-madrasah.png"
+            alt="Logo MTs Terpadu Al Ishlah Gorontalo"
+            class="h-12 sm:h-16 w-auto object-contain"
+            onerror="if(!this.dataset.tried2){this.dataset.tried2='1';this.src='logo-madrasah_2.png';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
+          />
+          <svg viewBox="0 0 260 255" class="hidden h-12 sm:h-16 w-auto" role="img" aria-label="Logo MTs Terpadu Al Ishlah Gorontalo">
+            <!-- Kubah Masjid Hijau -->
+            <path d="M36 106 C56 38, 168 38, 188 106 Z" fill="#00843D" stroke="#0F172A" stroke-width="3.5" />
+            <!-- Dasar Kubah Hitam dengan Ujung Tanduk -->
+            <path d="M18 92 L36 104 L188 104 L206 92 L206 113 L18 113 Z" fill="#0F172A" />
+            <!-- Menara Kanan & Kubah Kecil Hijau -->
+            <path d="M210 20 C210 11, 224 6, 224 2 C224 6, 238 11, 238 20 C238 24, 235 27, 232 28 L216 28 C213 27, 210 24, 210 20 Z" fill="#00843D" stroke="#0F172A" stroke-width="2" />
+            <polygon points="208,28 240,28 233,35 215,35" fill="#0F172A" />
+            <path d="M216 35 L232 35 L232 195 L237 202 L216 202 Z" fill="#0F172A" />
+            <!-- Kaligrafi Kufic Geometris Al-Ishlah -->
+            <path d="M18 122 L54 122 L54 162 L28 162 L28 188 L54 188 L54 198 L18 198 L18 152 L44 152 L44 132 L18 132 Z" fill="#0F172A" />
+            <path d="M62 122 L72 122 L72 152 L88 152 L88 122 L98 122 L98 198 L62 198 L62 188 L88 188 L88 162 L62 162 Z" fill="#0F172A" />
+            <path d="M106 122 L148 122 L148 198 L131 198 L127 191 L123 198 L106 198 Z M116 132 L116 188 L138 188 L138 132 Z" fill="#0F172A" />
+            <path d="M156 122 L166 122 L166 164 L190 164 L190 122 L200 122 L200 198 L156 198 L156 188 L190 188 L190 174 L156 174 Z" fill="#0F172A" />
+            <!-- Teks Arab Melengkung Bawah -->
+            <defs>
+              <path id="arab-curve-hdr" d="M 14,218 Q 130,256 246,218" fill="none" />
+            </defs>
+            <text fill="#0F172A" font-size="22" font-weight="900" font-family="serif">
+              <textPath href="#arab-curve-hdr" startOffset="50%" text-anchor="middle">مؤسسة تنمية طاقة الأمة</textPath>
+            </text>
+          </svg>
+        </div>
+
+        <!-- Logo JSIT Indonesia (Memuat file PNG asli jika tersedia, dengan fallback vektor presisi) -->
+        <div class="bg-white rounded-2xl px-3 py-2 sm:px-4 sm:py-2.5 shadow-md flex items-center justify-center" title="JSIT Indonesia — Empowering Islamic Schools">
+          <img
+            src="logo-jsit.png"
+            alt="Logo JSIT Indonesia"
+            class="h-12 sm:h-16 w-auto object-contain"
+            onerror="if(!this.dataset.tried2){this.dataset.tried2='1';this.src='logo-jsit_2.png';}else{this.style.display='none';this.nextElementSibling.classList.remove('hidden');}"
+          />
+          <svg viewBox="0 0 300 255" class="hidden h-12 sm:h-16 w-auto" role="img" aria-label="Logo JSIT Indonesia">
+            <!-- Bayangan Pena Abu-abu -->
+            <ellipse cx="122" cy="134" rx="48" ry="7" transform="rotate(8 122 134)" fill="#D1D5DB" />
+            <!-- Tiga Lengkungan Emas -->
+            <path d="M104 102 C226 104, 240 166, 46 168 C210 156, 204 112, 104 102 Z" fill="#C49308" />
+            <path d="M188 112 C264 128, 256 184, 34 176 C224 174, 236 132, 188 112 Z" fill="#C49308" />
+            <path d="M214 122 C284 146, 266 198, 26 170 C236 186, 254 142, 214 122 Z" fill="#C49308" />
+            <!-- Pena Bulu Hijau -->
+            <path d="M98 16 C124 18, 146 38, 152 54 L148 56 L156 60 C166 78, 174 102, 174 122 L168 124 L174 128 C174 134, 172 138, 170 140 L176 156 L172 157 L166 141 C159 141, 154 139, 151 136 L159 135 L150 131 C138 120, 126 98, 118 82 L123 80 L115 76 C106 60, 96 36, 98 16 Z" fill="#00843D" />
+            <path d="M104 26 C126 52, 148 94, 168 140" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" />
+            <!-- Teks JSIT INDONESIA -->
+            <text x="150" y="216" text-anchor="middle" fill="#1E1B5E" font-size="31" font-weight="900" letter-spacing="0.5" font-family="Inter, sans-serif">JSIT INDONESIA</text>
+            <text x="150" y="242" text-anchor="middle" fill="#1E1B5E" font-size="21" font-style="italic" font-weight="600" font-family="Georgia, serif">Empowering Islamic Schools</text>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Judul Madrasah & Asesmen Terpusat di Tengah -->
+      <div class="space-y-1">
+        <div class="flex flex-wrap items-center justify-center gap-1.5">
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px] sm:text-[11px] font-black uppercase tracking-wider">
+            CBT &amp; LKS Digital
+          </span>
+          <span class="text-[11px] sm:text-xs font-semibold text-emerald-200">
+            Tahun Pelajaran 2026/2027
+          </span>
+        </div>
+        <h1 class="text-base sm:text-xl md:text-2xl font-black tracking-tight leading-tight">
+          MTs TERPADU AL ISHLAH GORONTALO
+        </h1>
+        <p class="text-xs sm:text-sm text-emerald-100 font-medium">
+          Asesmen Sumatif Akhir Semester (SAS) • <strong class="text-amber-300">Bahasa Indonesia Kelas IX</strong>
+        </p>
+      </div>
+
+      <!-- Tombol Navigasi Master LKS & Panel Guru -->
+      <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+        <button
+          type="button"
+          onclick="openLksPrintModal()"
+          class="px-3.5 py-2 rounded-xl bg-emerald-800/90 hover:bg-emerald-700 border border-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 transition"
+          title="Pratinjau &amp; Cetak Master LKS"
+        >
+          <span>🖨️</span>
+          <span>Master LKS</span>
+        </button>
+
+        <button
+          type="button"
+          id="btn-open-teacher-login"
+          onclick="openTeacherPinModal()"
+          class="px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold shadow-sm flex items-center gap-1.5 transition"
+        >
+          <span>🔐</span>
+          <span>Panel Guru</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: PORTAL LOGIN PESERTA UJIAN (KELAS IX - 93 SISWA)              -->
+  <!-- ===================================================================== -->
+  <main id="view-login" class="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-10">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Kolom Kiri: Form Identitas Peserta -->
+      <div class="lg:col-span-7 bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+        <div class="bg-emerald-900 px-6 py-4 text-white flex items-center justify-between">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold">Portal Peserta Asesmen (Kelas IX)</h2>
+            <p class="text-xs text-emerald-200">Pilih kelas dan nama lengkap sesuai daftar resmi madrasah</p>
+          </div>
+          <span id="cloud-status-pill" class="px-2.5 py-1 rounded-full bg-emerald-800 text-[11px] font-bold text-emerald-100">
+            ☁️ Siap
+          </span>
+        </div>
+
+        <form id="form-student-login" onsubmit="handleStartExam(event)" class="p-6 space-y-4">
+          <!-- Pilih Kelas -->
+          <div>
+            <label for="select-kelas" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+              1. Pilih Kelas / Rombel (Kelas IX)
+            </label>
+            <select
+              id="select-kelas"
+              onchange="populateStudentNames()"
+              required
+              class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-emerald-700 focus:outline-none bg-slate-50 font-bold text-sm text-slate-900"
+            >
+              <option value="">-- Pilih Rombel Kelas IX --</option>
+              <option value="IX SA'ID BIN ZAID">IX SA'ID BIN ZAID (24 Siswa)</option>
+              <option value="IX ABU UBAIDAH BIN JARRAH">IX ABU UBAIDAH BIN JARRAH (23 Siswa)</option>
+              <option value="IX BILAL BIN RABBAH">IX BILAL BIN RABBAH (23 Siswa)</option>
+              <option value="IX KHALID BIN WALID">IX KHALID BIN WALID (23 Siswa)</option>
+            </select>
+          </div>
+
+          <!-- Filter Cari Nama Cepat -->
+          <div>
+            <label for="search-student-input" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+              2. Pilih Nama Lengkap Peserta
+            </label>
+            <input
+              type="text"
+              id="search-student-input"
+              oninput="filterStudentDropdown()"
+              placeholder="Ketik sebagian nama untuk mencari cepat..."
+              disabled
+              class="w-full px-4 py-2.5 mb-2 rounded-xl border border-slate-200 focus:border-emerald-600 focus:outline-none text-xs bg-white disabled:bg-slate-100"
+            />
+            <select
+              id="select-nama"
+              required
+              disabled
+              class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-emerald-700 focus:outline-none bg-slate-50 font-bold text-sm text-slate-900 disabled:opacity-60"
+            >
+              <option value="">-- Pilih Rombel Terlebih Dahulu --</option>
+            </select>
+          </div>
+
+          <!-- Token Masuk Ujian -->
+          <div>
+            <label for="input-exam-token" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wider mb-1.5">
+              3. Token Masuk Ujian
+            </label>
+            <input
+              type="text"
+              id="input-exam-token"
+              autocomplete="off"
+              autocapitalize="none"
+              spellcheck="false"
+              placeholder="Ketik token ujian dari pengawas..."
+              required
+              class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-emerald-700 focus:outline-none bg-slate-50 font-bold text-sm text-slate-900 tracking-wide"
+            />
+            <p class="text-[11px] text-slate-500 mt-1">Masukkan token sesi ujian yang diinformasikan oleh pengawas ruang sebelum memulai.</p>
+          </div>
+
+          <!-- Informasi Struktur Soal -->
+          <div class="grid grid-cols-3 gap-2.5 p-3.5 rounded-2xl bg-emerald-50/80 border border-emerald-200 text-center">
+            <div>
+              <div class="text-[11px] font-bold text-emerald-800">Durasi Ujian</div>
+              <div class="text-sm sm:text-base font-black text-emerald-950">120 Menit</div>
+            </div>
+            <div class="border-x border-emerald-200">
+              <div class="text-[11px] font-bold text-emerald-800">Jumlah Soal</div>
+              <div class="text-sm sm:text-base font-black text-emerald-950">25 Butir</div>
+            </div>
+            <div>
+              <div class="text-[11px] font-bold text-emerald-800">Total Skor</div>
+              <div class="text-sm sm:text-base font-black text-emerald-950">65 Poin</div>
+            </div>
+          </div>
+
+          <!-- Pakta Integritas -->
+          <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 cursor-pointer">
+            <input type="checkbox" id="check-integrity" required class="mt-0.5 w-4 h-4 accent-emerald-800 rounded" />
+            <span class="text-xs text-slate-700 leading-relaxed">
+              <strong>Pakta Integritas:</strong> Saya berjanji mengerjakan asesmen ini dengan jujur, tidak membuka tab/aplikasi lain, dan memahami bahwa <strong>3 kali pelanggaran</strong> akan mendiskualifikasi sesi ujian secara otomatis.
+            </span>
+          </label>
+
+          <button
+            type="submit"
+            id="btn-start-exam"
+            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-900 hover:from-emerald-900 hover:to-emerald-950 text-white font-black text-sm sm:text-base shadow-lg shadow-emerald-900/20 flex items-center justify-center gap-2 transition cursor-pointer"
+          >
+            <span>🚀</span>
+            <span>MULAI ASESMEN SEKARANG</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- Kolom Kanan: Petunjuk & Tata Tertib CBT -->
+      <div class="lg:col-span-5 space-y-4">
+        <div class="bg-white rounded-3xl p-6 shadow-md border border-slate-200 space-y-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-black text-base">📋</span>
+            <div>
+              <h3 class="text-sm font-extrabold text-slate-900">Komposisi Butir Soal &amp; LKS</h3>
+              <p class="text-[11px] text-slate-500">Guru Pengampu: Yulin Kamumu, S.Pd.</p>
+            </div>
+          </div>
+
+          <ul class="space-y-2.5 text-xs text-slate-700">
+            <li class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+              <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-900 font-extrabold text-[11px] shrink-0">No. 1–15</span>
+              <div>
+                <strong class="text-slate-900">Pilihan Ganda (15 Soal)</strong>
+                <p class="text-slate-500 mt-0.5">Bobot 1 poin per soal benar (Maksimal 15 poin).</p>
+              </div>
+            </li>
+            <li class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+              <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-900 font-extrabold text-[11px] shrink-0">No. 16–20</span>
+              <div>
+                <strong class="text-slate-900">PG Kompleks Benar/Salah (5 Soal)</strong>
+                <p class="text-slate-500 mt-0.5">3 pernyataan per soal. Benar = 2 poin, Salah = 1 poin, Kosong = 0 (Maksimal 30 poin).</p>
+              </div>
+            </li>
+            <li class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-start gap-2.5">
+              <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 font-extrabold text-[11px] shrink-0">No. 21–25</span>
+              <div>
+                <strong class="text-slate-900">Uraian Terstruktur (5 Soal)</strong>
+                <p class="text-slate-500 mt-0.5">Bobot 4 poin per soal (Maksimal 20 poin). Ketik jawaban di layar dan/atau tulis di kertas LKS.</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div class="bg-red-50 rounded-3xl p-5 border border-red-200 space-y-2">
+          <h4 class="text-xs font-black text-red-900 uppercase tracking-wider flex items-center gap-1.5">
+            <span>🛡️</span> Sistem Pengawas Anti-Curang Aktif
+          </h4>
+          <p class="text-xs text-red-800 leading-relaxed">
+            Selama ujian berlangsung, dilarang berpindah tab browser, membuka jendela lain, menekan tombol <em>Split Screen</em>, atau menyalin teks soal. Pelanggaran tercatat otomatis ke dasbor pengawas.
+          </p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: RUANG UJIAN AKTIF (CBT WORKSPACE)                             -->
+  <!-- ===================================================================== -->
+  <section id="view-exam" class="hidden flex-1 flex flex-col exam-protected">
+    <!-- Topbar Ujian Sticky -->
+    <div class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
+      <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <span class="w-9 h-9 rounded-xl bg-emerald-900 text-amber-300 font-black text-xs flex items-center justify-center">IX</span>
+          <div>
+            <div id="exam-student-name" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-tight">-</div>
+            <div id="exam-student-class" class="text-[11px] font-semibold text-emerald-700">-</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+          <!-- Indikator Pelanggaran -->
+          <div id="exam-violation-badge" class="px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-extrabold text-slate-700">
+            🛡️ Pelanggaran: <span id="exam-violation-count">0</span>/3
+          </div>
+
+          <!-- Timer Mundur -->
+          <div id="exam-timer-box" class="px-3 py-1.5 rounded-xl bg-emerald-950 text-amber-300 font-mono text-sm sm:text-base font-black tracking-wider shadow-xs">
+            120:00
+          </div>
+
+          <!-- Tombol Kumpulkan -->
+          <button
+            type="button"
+            onclick="confirmFinishExam()"
+            class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-xs font-black shadow-xs transition"
+          >
+            ✅ Selesai
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Konten Utama Ujian: Soal (Kiri) & Navigasi Nomor (Kanan) -->
+    <div class="flex-1 max-w-7xl w-full mx-auto px-4 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Area Soal -->
+      <div class="lg:col-span-8 bg-white rounded-3xl shadow-md border border-slate-200 p-5 sm:p-7 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div class="flex items-center gap-2">
+            <span id="q-number-badge" class="px-3 py-1 rounded-xl bg-emerald-900 text-white text-xs sm:text-sm font-black">
+              Soal No. 1
+            </span>
+            <span id="q-type-badge" class="px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-extrabold">
+              Pilihan Ganda
+            </span>
+          </div>
+          <span id="q-weight-badge" class="text-xs font-bold text-slate-500">Bobot: 1 Poin</span>
+        </div>
+
+        <!-- Stimulus Bacaan (jika ada) -->
+        <div id="q-stimulus-box" class="hidden p-4 sm:p-5 rounded-2xl bg-slate-50 border-l-4 border-emerald-700 space-y-2">
+          <div id="q-stimulus-label" class="text-xs font-extrabold text-emerald-900 uppercase tracking-wide"></div>
+          <div id="q-stimulus-text" class="text-xs sm:text-sm text-slate-800 whitespace-pre-line leading-relaxed"></div>
+        </div>
+
+        <!-- Teks Pertanyaan -->
+        <div id="q-question-text" class="text-sm sm:text-base font-bold text-slate-900 leading-relaxed"></div>
+
+        <!-- Area Input Jawaban Dinamis (PG / BS / URAIAN) -->
+        <div id="q-answer-area" class="space-y-2.5 pt-1"></div>
+
+        <!-- Navigasi Bawah Soal -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-slate-200">
+          <button
+            type="button"
+            id="btn-prev-q"
+            onclick="navigateQuestion(-1)"
+            class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold disabled:opacity-40 transition"
+          >
+            ⬅️ Sebelumnya
+          </button>
+
+          <label class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer">
+            <input type="checkbox" id="check-doubtful" onchange="toggleDoubtfulCurrent()" class="w-4 h-4 accent-amber-500" />
+            <span class="text-xs font-extrabold text-amber-900">Ragu-ragu</span>
+          </label>
+
+          <button
+            type="button"
+            id="btn-next-q"
+            onclick="navigateQuestion(1)"
+            class="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold transition"
+          >
+            Selanjutnya ➡️
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Navigasi Nomor 1 - 25 -->
+      <div class="lg:col-span-4 bg-white rounded-3xl shadow-md border border-slate-200 p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-black uppercase tracking-wider text-slate-700">Navigasi Nomor LKS</h3>
+          <span id="nav-answered-summary" class="text-xs font-extrabold text-emerald-800">0 / 25 Terjawab</span>
+        </div>
+
+        <div id="question-nav-grid" class="grid grid-cols-5 gap-2"></div>
+
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-[11px] font-semibold text-slate-600">
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-emerald-600 inline-block"></span> Sudah Dijawab</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-amber-400 inline-block"></span> Ragu-ragu</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded bg-slate-100 border border-slate-300 inline-block"></span> Belum Dijawab</div>
+          <div class="flex items-center gap-1.5"><span class="w-3 h-3 rounded ring-2 ring-emerald-900 bg-white inline-block"></span> Soal Aktif</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 3: BUKTI SELESAI & RINGKASAN LKS PESERTA                         -->
+  <!-- ===================================================================== -->
+  <section id="view-receipt" class="hidden flex-1 max-w-2xl w-full mx-auto px-4 py-8">
+    <div class="bg-white rounded-3xl shadow-xl border border-slate-200 overflow-hidden">
+      <div id="receipt-banner" class="bg-emerald-900 p-6 text-center text-white space-y-2">
+        <div id="receipt-icon" class="w-14 h-14 rounded-2xl bg-amber-400 text-emerald-950 mx-auto flex items-center justify-center text-2xl font-black shadow">
+          🎉
+        </div>
+        <h2 id="receipt-title" class="text-lg sm:text-xl font-black">LKS Berhasil Dikumpulkan!</h2>
+        <p id="receipt-subtitle" class="text-xs text-emerald-200">Jawaban Anda telah tersimpan ke sistem MTs Terpadu Al Ishlah Gorontalo</p>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+          <div class="flex justify-between"><span class="text-slate-500">ID Bukti LKS:</span><strong id="rec-id" class="font-mono text-emerald-900">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Nama Peserta:</span><strong id="rec-nama" class="text-slate-900">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Kelas / Rombel:</span><strong id="rec-kelas" class="text-slate-900">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Waktu Selesai:</span><strong id="rec-waktu" class="text-slate-900">-</strong></div>
+          <div class="flex justify-between"><span class="text-slate-500">Catatan Pelanggaran:</span><strong id="rec-pelanggaran" class="text-slate-900">0 kali</strong></div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <div class="text-[11px] font-bold text-emerald-800">Poin PG</div>
+            <div id="rec-pg" class="text-lg font-black text-emerald-950">0 / 15</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200">
+            <div class="text-[11px] font-bold text-blue-800">Poin B/S</div>
+            <div id="rec-bs" class="text-lg font-black text-blue-950">0 / 30</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="text-[11px] font-bold text-amber-800">Nilai Objektif</div>
+            <div id="rec-nilai-obj" class="text-lg font-black text-amber-950">0</div>
+          </div>
+        </div>
+
+        <p class="text-[11px] text-center text-slate-500">
+          * Nilai akhir akan digabungkan otomatis setelah Guru Pengampu (Yulin Kamumu, S.Pd.) mengoreksi bagian Uraian (No. 21–25).
+        </p>
+
+        <button
+          type="button"
+          onclick="returnToLoginPortal()"
+          class="w-full py-3 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold transition"
+        >
+          🏠 Kembali ke Halaman Utama
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 4: PANEL GURU & DASBOR ANALISIS (TOKEN: 250194)                  -->
+  <!-- ===================================================================== -->
+  <section id="view-teacher" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
+    <!-- Bar Atas Panel Guru -->
+    <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-md border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">Terautentikasi</span>
+          <span id="teacher-cloud-indicator" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold">Mode Lokal</span>
+        </div>
+        <h2 class="text-base sm:text-lg font-black text-slate-900 mt-1">Panel Guru — Yulin Kamumu, S.Pd.</h2>
+        <p class="text-xs text-slate-500">Manajemen LKS, Pantauan Live, Koreksi Uraian, Rekap Kelas &amp; Analisis Butir Soal Kelas IX</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick="syncFromCloud(true)"
+          class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-extrabold transition"
+        >
+          🔄 Sinkron Cloud
+        </button>
+        <button
+          type="button"
+          onclick="logoutTeacherPanel()"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold transition"
+        >
+          🚪 Keluar Panel Guru
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigasi Tab Panel Guru -->
+    <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-xs">
+      <button type="button" id="tab-btn-live" onclick="switchTeacherTab('live')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-900 text-white transition">
+        📡 Pantauan Live <span id="badge-live-count" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-emerald-950 text-[10px]">0</span>
+      </button>
+      <button type="button" id="tab-btn-lks" onclick="switchTeacherTab('lks')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition">
+        📑 Hasil LKS Siswa <span id="badge-lks-count" class="ml-1 px-1.5 py-0.5 rounded-full bg-slate-200 text-slate-800 text-[10px]">0</span>
+      </button>
+      <button type="button" id="tab-btn-rekap" onclick="switchTeacherTab('rekap')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition">
+        🏫 Rekap Per Kelas
+      </button>
+      <button type="button" id="tab-btn-analisis" onclick="switchTeacherTab('analisis')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition">
+        📊 Analisis Butir Soal
+      </button>
+      <button type="button" id="tab-btn-settings" onclick="switchTeacherTab('settings')" class="px-3.5 py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition">
+        ⚙️ Pengaturan &amp; Cloud
+      </button>
+    </div>
+
+    <!-- TAB 1: PANTAUAN LIVE & PELANGGARAN -->
+    <div id="teacher-tab-live" class="space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Sedang Ujian</div>
+          <div id="kpi-live-active" class="text-xl font-black text-blue-700 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Selesai</div>
+          <div id="kpi-live-done" class="text-xl font-black text-emerald-700 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Terdiskualifikasi</div>
+          <div id="kpi-live-disq" class="text-xl font-black text-red-600 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Total Terdaftar</div>
+          <div class="text-xl font-black text-slate-900 mt-0.5">93 Siswa</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-extrabold text-slate-900">Monitor Aktivitas Real-Time Peserta Kelas IX</h3>
+          <select id="filter-kelas-live" onchange="renderBerandaLive()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+            <option value="ALL">Semua Kelas IX</option>
+            <option value="IX SA'ID BIN ZAID">IX SA'ID BIN ZAID</option>
+            <option value="IX ABU UBAIDAH BIN JARRAH">IX ABU UBAIDAH BIN JARRAH</option>
+            <option value="IX BILAL BIN RABBAH">IX BILAL BIN RABBAH</option>
+            <option value="IX KHALID BIN WALID">IX KHALID BIN WALID</option>
+          </select>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3">Nama Peserta</th>
+                <th class="p-3">Kelas</th>
+                <th class="p-3 text-center">Status</th>
+                <th class="p-3 text-center">Progres</th>
+                <th class="p-3 text-center">Skor Live</th>
+                <th class="p-3 text-center">Pelanggaran</th>
+                <th class="p-3 text-center">Aksi Pengawas</th>
+              </tr>
+            </thead>
+            <tbody id="live-monitor-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: HASIL LKS PESERTA & KOREKSI URAIAN -->
+    <div id="teacher-tab-lks" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-kelas-lks" onchange="renderDasborLksSiswa()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+            <option value="ALL">Semua Kelas IX</option>
+            <option value="IX SA'ID BIN ZAID">IX SA'ID BIN ZAID</option>
+            <option value="IX ABU UBAIDAH BIN JARRAH">IX ABU UBAIDAH BIN JARRAH</option>
+            <option value="IX BILAL BIN RABBAH">IX BILAL BIN RABBAH</option>
+            <option value="IX KHALID BIN WALID">IX KHALID BIN WALID</option>
+          </select>
+          <input
+            type="text"
+            id="search-lks-nama"
+            oninput="renderDasborLksSiswa()"
+            placeholder="Cari nama siswa..."
+            class="px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+          />
+        </div>
+
+        <button
+          type="button"
+          id="btn-export-excel"
+          onclick="exportResultsExcel(this)"
+          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-xs font-extrabold shadow-xs transition"
+        >
+          📥 Unduh Rekap Nilai (Excel)
+        </button>
+      </div>
+
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-emerald-950 text-white">
+              <tr>
+                <th class="p-3">No</th>
+                <th class="p-3">Nama Peserta &amp; ID</th>
+                <th class="p-3">Kelas</th>
+                <th class="p-3 text-center">PG / BS</th>
+                <th class="p-3 text-center">Uraian</th>
+                <th class="p-3 text-center">Nilai Akhir</th>
+                <th class="p-3 text-center">Ketuntasan</th>
+                <th class="p-3 text-center">Aksi LKS</th>
+              </tr>
+            </thead>
+            <tbody id="lks-results-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: REKAP KETUNTASAN PER KELAS -->
+    <div id="teacher-tab-rekap" class="hidden space-y-4">
+      <div id="rekap-kelas-cards" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- TAB 4: ANALISIS BUTIR SOAL (DENGAN PENYARINGAN DATA GANDA) -->
+    <div id="teacher-tab-analisis" class="hidden space-y-4">
+      <div class="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="subtab-btn-ringkasan" onclick="switchAnalisisSubtab('ringkasan')" class="px-3.5 py-2 rounded-xl bg-emerald-900 text-white text-xs font-extrabold">
+            📋 Ringkasan 25 Butir Soal
+          </button>
+          <button type="button" id="subtab-btn-pernomor" onclick="switchAnalisisSubtab('pernomor')" class="px-3.5 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-extrabold">
+            🔍 Detail Per Nomor (1–25)
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="filter-kelas-analisis" onchange="renderAnalisisButirSoal(); renderAnalisisPerNomor();" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+            <option value="ALL">Semua Kelas IX</option>
+            <option value="IX SA'ID BIN ZAID">IX SA'ID BIN ZAID</option>
+            <option value="IX ABU UBAIDAH BIN JARRAH">IX ABU UBAIDAH BIN JARRAH</option>
+            <option value="IX BILAL BIN RABBAH">IX BILAL BIN RABBAH</option>
+            <option value="IX KHALID BIN WALID">IX KHALID BIN WALID</option>
+          </select>
+          <select id="filter-duplikat-analisis" onchange="renderAnalisisButirSoal(); renderAnalisisPerNomor();" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" title="Aturan jika ada siswa dengan data LKS ganda">
+            <option value="latest" selected>Data Ganda: LKS Terbaru</option>
+            <option value="first">Data Ganda: LKS Pertama</option>
+            <option value="highest">Data Ganda: Nilai Tertinggi</option>
+          </select>
+          <button type="button" id="btn-export-analisis" onclick="exportAnalisisButirSoalExcel(this)" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-xs font-extrabold">
+            📥 Unduh Analisis (Excel)
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Analisis Butir Soal -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Peserta Unik Dianalisis</div>
+          <div id="kpi-analisis-peserta" class="text-xl font-black text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Rata-rata Tingkat Kesukaran (P)</div>
+          <div id="kpi-analisis-avg-p" class="text-xl font-black text-emerald-800 mt-0.5">0.00</div>
+          <div id="kpi-analisis-avg-p-label" class="text-[10px] font-bold text-slate-400">Belum ada data</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Sebaran Kesukaran</div>
+          <div id="kpi-analisis-sebaran" class="text-xs font-extrabold text-slate-800 mt-1.5">0 Mudah • 0 Sedang • 0 Sukar</div>
+        </div>
+        <div class="bg-white p-4 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Rekomendasi Kualitas</div>
+          <div id="kpi-analisis-layak" class="text-xs font-extrabold text-emerald-800 mt-1.5">0 Baik • 0 Revisi/Ganti</div>
+        </div>
+      </div>
+
+      <!-- Subtab A: Tabel Ringkasan 25 Soal -->
+      <div id="analisis-view-ringkasan" class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-900 text-white">
+              <tr>
+                <th class="p-3">No / Tipe</th>
+                <th class="p-3">Pertanyaan &amp; Kunci</th>
+                <th class="p-3">Sebaran Jawaban</th>
+                <th class="p-3 text-center">Capaian</th>
+                <th class="p-3 text-center">Kesukaran (P)</th>
+                <th class="p-3 text-center">Daya Pembeda (D)</th>
+                <th class="p-3 text-center">Rekomendasi</th>
+                <th class="p-3 text-center">Detail</th>
+              </tr>
+            </thead>
+            <tbody id="analisis-soal-tbody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Subtab B: Analisis Per Nomor (1 - 25) -->
+      <div id="analisis-view-pernomor" class="hidden space-y-4">
+        <div id="pernomor-grid" class="grid grid-cols-5 sm:grid-cols-10 lg:grid-cols-13 gap-1.5 bg-white p-4 rounded-3xl border border-slate-200"></div>
+        <div id="pernomor-detail-card" class="bg-white p-5 sm:p-6 rounded-3xl border border-slate-200 space-y-4"></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: PENGATURAN KKM & SINKRONISASI GOOGLE SHEETS -->
+    <div id="teacher-tab-settings" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <div class="bg-white rounded-3xl p-6 border border-slate-200 space-y-4">
+        <h3 class="text-sm font-black text-slate-900">⚙️ Pengaturan Ujian, KKM &amp; Koneksi Google Sheets</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Token Masuk Ujian Siswa</label>
+            <div class="flex gap-2">
+              <input type="text" id="input-teacher-exam-token" value="istigfar" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-extrabold text-emerald-900" />
+              <button type="button" onclick="saveTeacherExamToken()" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shrink-0">Simpan</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Kriteria Ketuntasan Minimal (KKM)</label>
+            <div class="flex gap-2">
+              <input type="number" id="input-teacher-kkm" min="1" max="100" value="75" class="w-24 px-3 py-2 rounded-xl border border-slate-300 text-sm font-extrabold" />
+              <button type="button" onclick="saveTeacherKKM()" class="px-3.5 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shrink-0">Simpan</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">URL Web App Google Apps Script (Kelas IX)</label>
+          <input
+            type="url"
+            id="input-cloud-url"
+            placeholder="https://script.google.com/macros/s/.../exec"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono"
+          />
+          <div class="flex flex-wrap gap-2 mt-2.5">
+            <button type="button" onclick="saveCloudUrl()" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">💾 Simpan &amp; Uji Koneksi</button>
+            <button type="button" onclick="openLksPrintModal()" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold">🖨️ Cetak Master LKS</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 text-slate-100 rounded-3xl p-6 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-amber-300">📜 Kode Google Apps Script (Kode.gs)</h3>
+          <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold">📋 Salin Kode.gs</button>
+        </div>
+        <p class="text-[11px] text-slate-300 leading-relaxed">
+          Gunakan Google Spreadsheet khusus Kelas IX (atau proyek Apps Script baru), tempel kode ini ke <code>Kode.gs</code>, lalu <strong>Terapkan &rarr; Deployment baru &rarr; Aplikasi web (Akses: Siapa saja)</strong>.
+        </p>
+        <textarea id="apps-script-template" readonly rows="8" class="w-full p-3 rounded-2xl bg-slate-950 text-emerald-300 font-mono text-[10px] border border-slate-800 focus:outline-none"></textarea>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: LOGIN TOKEN / PIN GURU                                       -->
+  <!-- ===================================================================== -->
+  <div id="modal-teacher-pin" class="hidden fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-black text-slate-900">🔐 Autentikasi Panel Guru</h3>
+        <button type="button" onclick="closeTeacherPinModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">Masukkan Token / PIN Guru Pengampu (<strong>Yulin Kamumu, S.Pd.</strong>) untuk membuka dasbor kontrol ujian.</p>
+      <form onsubmit="verifyTeacherPin(event)" class="space-y-3">
+        <input
+          type="password"
+          id="input-teacher-pin"
+          inputmode="numeric"
+          placeholder="Masukkan Token / PIN..."
+          required
+          class="w-full px-4 py-3 rounded-2xl border-2 border-slate-200 focus:border-emerald-700 focus:outline-none text-center font-mono text-lg font-black tracking-widest"
+        />
+        <button type="submit" class="w-full py-3 rounded-2xl bg-emerald-900 hover:bg-emerald-950 text-white text-xs font-extrabold">
+          Masuk Panel Guru
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: LIHAT LKS SISWA & INPUT SKOR URAIAN (NO. 21 - 25)            -->
+  <!-- ===================================================================== -->
+  <div id="modal-lks-viewer" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-emerald-950 text-white px-5 py-4 flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm sm:text-base font-black">📄 Lembar Kerja Siswa (LKS) &amp; Koreksi Uraian</h3>
+          <p id="lks-viewer-subtitle" class="text-xs text-emerald-200">-</p>
+        </div>
+        <button type="button" onclick="closeLksSiswaModal()" class="w-8 h-8 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold">✕</button>
+      </div>
+
+      <div id="lks-viewer-body" class="p-5 overflow-y-auto space-y-5 text-xs"></div>
+
+      <div class="bg-slate-50 px-5 py-3.5 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-[11px] text-slate-500">Simpan skor uraian (0–4 per nomor) untuk memperbarui Nilai Akhir otomatis.</span>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeLksSiswaModal()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">Tutup</button>
+          <button type="button" id="btn-save-uraian-scores" onclick="saveUraianGrades()" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold">💾 Simpan Koreksi Uraian</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: PRATINJAU & CETAK MASTER LKS (SISWA / GURU + KUNCI)          -->
+  <!-- ===================================================================== -->
+  <div id="modal-lks-print" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-3xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="bg-emerald-950 text-white px-5 py-4 flex flex-wrap items-center justify-between gap-2 no-print">
+        <div>
+          <h3 class="text-sm sm:text-base font-black">🖨️ Master LKS Bahasa Indonesia Kelas IX</h3>
+          <p class="text-xs text-emerald-200">Siap dicetak atau disimpan sebagai PDF</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-900 border border-emerald-700 text-xs font-bold cursor-pointer">
+            <input type="checkbox" id="toggle-lks-key" onchange="renderLksPreview()" class="accent-amber-400" />
+            <span>Tampilkan Kunci Jawaban</span>
+          </label>
+          <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs font-extrabold">
+            🖨️ Cetak / PDF
+          </button>
+          <button type="button" onclick="closeLksPrintModal()" class="w-8 h-8 rounded-full bg-emerald-800 hover:bg-emerald-700 text-white font-bold">✕</button>
+        </div>
+      </div>
+
+      <div id="print-area-lks" class="p-5 overflow-y-auto bg-slate-100 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER MADRASAH                                                       -->
+  <!-- ===================================================================== -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500 mt-auto">
+    <p class="font-bold text-slate-700">MTs Terpadu Al Ishlah Gorontalo • Jaringan Sekolah Islam Terpadu (JSIT) Indonesia</p>
+    <p class="text-[11px] mt-0.5">Sistem CBT &amp; LKS Digital Bahasa Indonesia Kelas IX • Guru Pengampu: Yulin Kamumu, S.Pd.</p>
+  </footer>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="custom-confirm-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-3">
+        <span id="confirm-icon" class="w-10 h-10 rounded-2xl bg-amber-100 text-amber-900 flex items-center justify-center text-xl font-black shrink-0">⚠️</span>
+        <h3 id="confirm-title" class="text-base font-black text-slate-900">Konfirmasi</h3>
+      </div>
+      <p id="confirm-message" class="text-xs text-slate-600 whitespace-pre-line leading-relaxed"></p>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" id="confirm-cancel-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold transition">Batal</button>
+        <button type="button" id="confirm-ok-btn" class="px-4 py-2.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold transition">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA UTAMA APLIKASI CBT & LKS KELAS IX                              -->
+  <!-- ===================================================================== -->
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI SISTEM & DATA RESMI 93 SISWA KELAS IX (DARI PDF)
+    // =========================================================================
+    const CONFIG = {
+      SCHOOL_NAME: 'MTs Terpadu Al Ishlah Gorontalo',
+      SUBJECT: 'Bahasa Indonesia',
+      GRADE: 'Kelas IX',
+      TEACHER_NAME: 'Yulin Kamumu, S.Pd.',
+      TEACHER_PINS: ['250194'],
+      EXAM_TOKEN: 'istigfar',
+      EXAM_DURATION_SECONDS: 120 * 60, // 120 Menit
+      MAX_VIOLATIONS: 3,
+      DEFAULT_KKM: 75,
+      DEFAULT_CLOUD_URL: '', // Isi jika sudah ada URL Apps Script tetap
+      STORAGE_KEYS: {
+        RESULTS: 'SAS_BINDO_IX_RESULTS_V1',
+        LIVE_LOCAL: 'SAS_BINDO_IX_LIVE_V1',
+        SESSION: 'SAS_BINDO_IX_ACTIVE_SESSION_V1',
+        KKM: 'SAS_BINDO_IX_KKM_V1',
+        EXAM_TOKEN: 'SAS_BINDO_IX_EXAM_TOKEN_V1',
+        CLOUD_URL: 'SAS_BINDO_IX_CLOUD_URL_V1',
+        PENDING: 'SAS_BINDO_IX_PENDING_LKS_V1',
+        UNBLOCKED: 'SAS_BINDO_IX_UNBLOCKED_V1'
+      }
+    };
+// ... existing code ... -->
+    function getTeacherKKM() {
+      const saved = Number(localStorage.getItem(CONFIG.STORAGE_KEYS.KKM));
+      return Number.isFinite(saved) && saved > 0 && saved <= 100 ? saved : CONFIG.DEFAULT_KKM;
+    }
+
+    function getExamToken() {
+      const saved = (localStorage.getItem(CONFIG.STORAGE_KEYS.EXAM_TOKEN) || '').trim();
+      return saved || CONFIG.EXAM_TOKEN;
+    }
+
+    function getCloudUrl() {
+// ... existing code ... -->
+    async function handleStartExam(e) {
+      e.preventDefault();
+      const kelas = document.getElementById('select-kelas').value;
+      const nama = document.getElementById('select-nama').value;
+      if (!kelas || !nama) {
+        showToast('Silakan pilih Kelas dan Nama Lengkap terlebih dahulu.', 'warning');
+        return;
+      }
+
+      const tokenInput = (document.getElementById('input-exam-token')?.value || '').trim().toLowerCase();
+      const expectedToken = getExamToken().trim().toLowerCase();
+      if (!tokenInput || tokenInput !== expectedToken) {
+        showToast('Token masuk ujian salah! Silakan masukkan token yang benar dari pengawas.', 'error');
+        const tokenField = document.getElementById('input-exam-token');
+        if (tokenField) tokenField.focus();
+        return;
+      }
+
+      const btn = document.getElementById('btn-start-exam');
+// ... existing code ... -->
+    function returnToLoginPortal() {
+      document.getElementById('view-receipt').classList.add('hidden');
+      document.getElementById('view-teacher').classList.add('hidden');
+      document.getElementById('view-login').classList.remove('hidden');
+      const tokenField = document.getElementById('input-exam-token');
+      if (tokenField) tokenField.value = '';
+    }
+// ... existing code ... -->
+      document.getElementById('input-teacher-kkm').value = getTeacherKKM();
+      const tokenSettingEl = document.getElementById('input-teacher-exam-token');
+      if (tokenSettingEl) tokenSettingEl.value = getExamToken();
+      document.getElementById('input-cloud-url').value = getCloudUrl();
+// ... existing code ... -->
+    function saveTeacherKKM() {
+      const val = Number(document.getElementById('input-teacher-kkm').value);
+      if (!Number.isFinite(val) || val < 1 || val > 100) {
+        showToast('Masukkan nilai KKM antara 1 hingga 100.', 'warning');
+        return;
+      }
+      localStorage.setItem(CONFIG.STORAGE_KEYS.KKM, String(val));
+      renderDasborLksSiswa();
+      renderRekapPerKelas();
+      showToast(`KKM berhasil diperbarui menjadi ${val}.`, 'success');
+    }
+
+    function saveTeacherExamToken() {
+      const val = (document.getElementById('input-teacher-exam-token')?.value || '').trim();
+      if (!val) {
+        showToast('Token masuk ujian tidak boleh kosong.', 'warning');
+        return;
+      }
+      localStorage.setItem(CONFIG.STORAGE_KEYS.EXAM_TOKEN, val);
+      showToast(`Token masuk ujian berhasil diperbarui menjadi "${val}".`, 'success');
+    }
+// ... existing code ... -->
