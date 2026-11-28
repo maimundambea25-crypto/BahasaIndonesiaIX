@@ -743,11 +743,12 @@
           />
           <div class="flex flex-wrap gap-2 mt-2.5">
             <button type="button" onclick="saveCloudUrl()" class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold cursor-pointer">💾 Simpan &amp; Uji Koneksi</button>
+            <button type="button" onclick="downloadConfiguredHtml()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-xs font-extrabold cursor-pointer">⬇️ Unduh index.html (Siap GitHub)</button>
             <button type="button" onclick="copyStudentCloudLink()" class="px-4 py-2 rounded-xl bg-blue-700 hover:bg-blue-800 text-white text-xs font-extrabold cursor-pointer">🔗 Salin Link Ujian Siswa</button>
             <button type="button" onclick="openLksPrintModal()" class="px-4 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-extrabold cursor-pointer">🖨️ Cetak Master LKS</button>
           </div>
           <p class="text-[11px] text-slate-500 mt-2 leading-relaxed">
-            <strong>Tips GitHub Pages:</strong> Setelah menyimpan URL Google Apps Script, klik <strong>Salin Link Ujian Siswa</strong> lalu bagikan link tersebut ke grup siswa agar HP siswa otomatis terhubung ke Google Sheets Anda.
+            <strong>Agar Semua HP Siswa Otomatis Terhubung:</strong> Setelah menyimpan URL Google Apps Script di atas, klik <strong>⬇️ Unduh index.html (Siap GitHub)</strong> lalu unggah file hasil unduhan tersebut ke repositori GitHub Anda (menimpa <code>index.html</code> lama), <em>atau</em> bagikan tautan dari tombol <strong>🔗 Salin Link Ujian Siswa</strong>.
           </p>
         </div>
       </div>
@@ -886,7 +887,7 @@
       EXAM_DURATION_SECONDS: 120 * 60, // 120 Menit
       MAX_VIOLATIONS: 3,
       DEFAULT_KKM: 75,
-      DEFAULT_CLOUD_URL: '',
+      DEFAULT_CLOUD_URL: 'https://script.google.com/macros/s/AKfycbyBvE51pkovrP0KmbpEkrzk8ngVP2vnPMjbz6t1hS5DMsZa2QCL4x1nNmtV2IUi9g48/exec',
       STORAGE_KEYS: {
         RESULTS: 'SAS_BINDO_IX_RESULTS_V1',
         LIVE_LOCAL: 'SAS_BINDO_IX_LIVE_V1',
@@ -2138,11 +2139,18 @@
 
       if (getCloudUrl()) {
         syncFromCloud(false);
-        if (teacherPollInterval) clearInterval(teacherPollInterval);
-        teacherPollInterval = setInterval(() => {
-          if (isTeacherAuthorized) syncFromCloud(false);
-        }, 12000);
       }
+      if (teacherPollInterval) clearInterval(teacherPollInterval);
+      teacherPollInterval = setInterval(() => {
+        if (!isTeacherAuthorized) return;
+        if (getCloudUrl()) {
+          syncFromCloud(false);
+        } else {
+          updateSidebarBadges();
+          renderBerandaLive();
+          renderDasborLksSiswa();
+        }
+      }, 8000);
     }
 
     function logoutTeacherPanel() {
@@ -2238,6 +2246,27 @@
       safeSetStorage(CONFIG.STORAGE_KEYS.LIVE_LOCAL, JSON.stringify(localLive));
 
       postToCloud(payload);
+
+      const cloudUrl = getCloudUrl();
+      if (cloudUrl) {
+        const qs = new URLSearchParams({
+          action: 'live_update',
+          idBukti: payload.idBukti,
+          nama: payload.nama,
+          kelas: payload.kelas,
+          status: payload.status,
+          answeredCount: String(payload.answeredCount),
+          totalQuestions: String(payload.totalQuestions),
+          currentQuestionNo: String(payload.currentQuestionNo),
+          liveScore: String(payload.liveScore),
+          skorPG: String(payload.skorPG),
+          skorBS: String(payload.skorBS),
+          remainingSeconds: String(payload.remainingSeconds),
+          violations: String(payload.violations),
+          lastViolationReason: payload.lastViolationReason
+        });
+        jsonpGet(`${cloudUrl}?${qs.toString()}`);
+      }
     }
 
     function renderBerandaLive() {
@@ -3366,6 +3395,7 @@
     async function saveCloudUrl() {
       const url = (document.getElementById('input-cloud-url')?.value || '').trim();
       safeSetStorage(CONFIG.STORAGE_KEYS.CLOUD_URL, url);
+      updateLoginCloudPill();
       if (!url) {
         document.getElementById('teacher-cloud-indicator').textContent = 'Mode Lokal';
         showToast('URL Cloud dikosongkan. Sistem berjalan dalam Mode Lokal.', 'info');
@@ -3374,101 +3404,341 @@
       await syncFromCloud(true);
     }
 
-    function copyStudentCloudLink() {
-      const cloudUrl = getCloudUrl();
-      const baseUrl = window.location.href.split('?')[0].split('#')[0];
-      const shareUrl = cloudUrl ? `${baseUrl}?cloud=${encodeURIComponent(cloudUrl)}` : baseUrl;
-
-      const tempInput = document.createElement('input');
-      tempInput.value = shareUrl;
-      document.body.appendChild(tempInput);
-      tempInput.select();
-      tempInput.setSelectionRange(0, 99999);
-      try {
-        document.execCommand('copy');
-        showToast(
-          cloudUrl
-            ? 'Link ujian siswa (otomatis terhubung Google Sheets) berhasil disalin!'
-            : 'Link halaman ujian berhasil disalin (URL Cloud belum diisi).',
-          'success'
-        );
-      } catch (e) {
-        showToast('Gagal menyalin otomatis. Salin URL dari bilah alamat browser.', 'warning');
+    function updateLoginCloudPill() {
+      const pill = document.getElementById('cloud-status-pill');
+      if (!pill) return;
+      if (getCloudUrl()) {
+        pill.textContent = '☁️ Terhubung Cloud';
+        pill.className = 'px-2.5 py-1 rounded-full bg-emerald-700 text-[11px] font-bold text-white';
+      } else {
+        pill.textContent = '⚠️ Mode Lokal';
+        pill.className = 'px-2.5 py-1 rounded-full bg-amber-400 text-[11px] font-extrabold text-emerald-950';
       }
-      document.body.removeChild(tempInput);
     }
 
-    async function postToCloud(payload) {
-      const url = getCloudUrl();
-      if (!url) return null;
+    function downloadConfiguredHtml() {
+      const cloudUrl = getCloudUrl();
+      if (!cloudUrl) {
+        showToast('Masukkan dan simpan URL Web App Google Apps Script terlebih dahulu.', 'warning');
+        return;
+      }
+
       try {
-        await fetch(url, {
+        const clone = document.documentElement.cloneNode(true);
+
+        // Pastikan tampilan awal pada file unduhan bersih berada di Portal Siswa
+        const headerEl = clone.querySelector('#main-header');
+        if (headerEl) headerEl.classList.remove('hidden');
+        const loginView = clone.querySelector('#view-login');
+        if (loginView) loginView.classList.remove('hidden');
+        ['#view-exam', '#view-receipt', '#view-teacher', '#modal-teacher-pin', '#modal-lks-viewer', '#modal-lks-print', '#custom-confirm-modal'].forEach(sel => {
+          const el = clone.querySelector(sel);
+          if (el) el.classList.add('hidden');
+        });
+        const toastEl = clone.querySelector('#toast-container');
+        if (toastEl) toastEl.innerHTML = '';
+
+        let htmlStr = '<!DOCTYPE html>\n' + clone.outerHTML;
+        const examToken = getExamToken();
+        const kkm = getTeacherKKM();
+
+        htmlStr = htmlStr
+          .replace(/DEFAULT_CLOUD_URL:\s*(['"`])[\s\S]*?\1/, `DEFAULT_CLOUD_URL: ${JSON.stringify(cloudUrl)}`)
+          .replace(/EXAM_TOKEN:\s*(['"`])[\s\S]*?\1/, `EXAM_TOKEN: ${JSON.stringify(examToken)}`)
+          .replace(/DEFAULT_KKM:\s*\d+/, `DEFAULT_KKM: ${kkm}`);
+
+        const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'index.html';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          URL.revokeObjectURL(a.href);
+          a.remove();
+        }, 500);
+
+        showToast('File index.html (Siap GitHub) berhasil diunduh!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Gagal membuat file unduhan index.html.', 'error');
+      }
+    }
+
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {}
+      ta.remove();
+    }
+
+    function copyStudentCloudLink() {
+      const baseUrl = window.location.href.split('?')[0].split('#')[0];
+      const cloudUrl = getCloudUrl();
+      const shareUrl = cloudUrl ? `${baseUrl}?cloud=${encodeURIComponent(cloudUrl)}` : baseUrl;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).catch(() => copyTextFallback(shareUrl));
+      } else {
+        copyTextFallback(shareUrl);
+      }
+      showToast('Tautan ujian siswa berhasil disalin ke papan klip!', 'success');
+    }
+
+    function copyAppsScriptCode() {
+      const el = document.getElementById('apps-script-template');
+      if (!el) return;
+      const code = el.value;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).catch(() => copyTextFallback(code));
+      } else {
+        copyTextFallback(code);
+      }
+      showToast('Kode Google Apps Script (Kode.gs) berhasil disalin!', 'success');
+    }
+
+    function initAppsScriptTemplate() {
+      const el = document.getElementById('apps-script-template');
+      if (!el) return;
+      el.value = `const TEACHER_NAME = 'Yulin Kamumu, S.Pd.';
+const TEACHER_PINS = ['250194'];
+const SHEETS = { LKS: 'Rekap_LKS_CBT_IX', LIVE: 'Live_Monitor_IX', VIOLATION: 'Pelanggaran_Log_IX', UNBLOCK: 'Izin_Ujian_Ulang_IX' };
+
+function getOrCreateSheet(name, headers) {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let s = ss.getSheetByName(name);
+  if (!s) { s = ss.insertSheet(name); s.appendRow(headers); s.getRange(1,1,1,headers.length).setFontWeight('bold'); }
+  return s;
+}
+function getLksSheet() { return getOrCreateSheet(SHEETS.LKS, ['Timestamp','ID Bukti','Nama Siswa','Kelas','Nilai Objektif','Skor PG','Skor BS','Status Uraian','Pelanggaran','Waktu Selesai','Payload_LKS_JSON']); }
+function getLiveSheet() { return getOrCreateSheet(SHEETS.LIVE, ['UpdatedAt','StudentKey','ID Sesi','Nama Siswa','Kelas','Status','Terjawab','Total Soal','Soal Aktif','Live Skor','Poin PG','Poin BS','Sisa Detik','Pelanggaran','Alasan Pelanggaran Terakhir','Payload_JSON']); }
+function getViolationSheet() { return getOrCreateSheet(SHEETS.VIOLATION, ['Timestamp','StudentKey','Nama Siswa','Kelas','Jumlah Pelanggaran','Status','Alasan','ID Sesi','Aktif']); }
+function getUnblockSheet() { return getOrCreateSheet(SHEETS.UNBLOCK, ['UnblockedAt','StudentKey','Nama Siswa','Kelas','Diizinkan Oleh','EpochMs']); }
+function makeStudentKey(k, n) { return String(k||'').trim().toLowerCase() + '__' + String(n||'').trim().toLowerCase(); }
+function buildOutput(obj, cb) {
+  const txt = JSON.stringify(obj);
+  if (cb && /^[a-zA-Z0-9_$.]+$/.test(cb)) return ContentService.createTextOutput(cb + '(' + txt + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  return ContentService.createTextOutput(txt).setMimeType(ContentService.MimeType.JSON);
+}
+function upsertLiveRow(data) {
+  const sheet = getLiveSheet(), sKey = makeStudentKey(data.kelas, data.nama), lastRow = sheet.getLastRow();
+  let targetRow = -1;
+  if (lastRow > 1) {
+    const keys = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+    for (let i = 0; i < keys.length; i++) { if (String(keys[i][0]) === sKey) { targetRow = i + 2; break; } }
+  }
+  const row = [new Date(), sKey, data.idBukti||'', data.nama||'', data.kelas||'', data.status||'Sedang Ujian', Number(data.answeredCount||0), Number(data.totalQuestions||25), Number(data.currentQuestionNo||1), Number(data.liveScore||0), Number(data.skorPG||0), Number(data.skorBS||0), Number(data.remainingSeconds||0), Number(data.violations||0), data.lastViolationReason||'', JSON.stringify(Object.assign({}, data, { studentKey: sKey, updatedAtIso: new Date().toISOString() }))];
+  if (targetRow > 0) sheet.getRange(targetRow, 1, 1, row.length).setValues([row]); else sheet.appendRow(row);
+}
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    const data = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');
+    const action = data.action || 'submit_lks';
+    if (action === 'submit_lks') {
+      const sheet = getLksSheet(), lastRow = sheet.getLastRow();
+      const payload = Object.assign({}, data); delete payload.action;
+      let existingRow = -1;
+      if (lastRow > 1 && payload.idBukti) {
+        const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (let i = 0; i < ids.length; i++) { if (String(ids[i][0]) === String(payload.idBukti)) { existingRow = i + 2; break; } }
+      }
+      const row = [new Date(), payload.idBukti||'', payload.nama||'', payload.kelas||'', payload.nilaiObjektif??payload.skorAkhir??0, payload.detailPG||'', payload.detailBS||'', payload.detailUraian||'', payload.pelanggaran??0, payload.waktuSelesai||'', JSON.stringify(payload)];
+      if (existingRow > 0) sheet.getRange(existingRow, 1, 1, row.length).setValues([row]); else sheet.appendRow(row);
+      upsertLiveRow({ idBukti: payload.idBukti, nama: payload.nama, kelas: payload.kelas, status: payload.isDisqualified ? 'Terdiskualifikasi' : 'Selesai', answeredCount: payload.answeredCount??25, totalQuestions: 25, currentQuestionNo: 25, liveScore: payload.nilaiObjektif??payload.skorAkhir??0, skorPG: payload.skorPG??0, skorBS: payload.skorBS??0, remainingSeconds: 0, violations: payload.pelanggaran??0, lastViolationReason: payload.lastViolationReason||'' });
+      return buildOutput({ status: 'success', action: 'submit_lks' });
+    }
+    if (action === 'live_update') { upsertLiveRow(data); return buildOutput({ status: 'success' }); }
+    if (action === 'log_violation') {
+      const sKey = makeStudentKey(data.kelas, data.nama);
+      getViolationSheet().appendRow([new Date(), sKey, data.nama||'', data.kelas||'', data.violations??1, data.isDisqualified ? 'Terdiskualifikasi' : 'Peringatan', data.reason||'', data.idBukti||'', 'AKTIF']);
+      upsertLiveRow(Object.assign({}, data, { status: data.isDisqualified ? 'Terdiskualifikasi' : 'Sedang Ujian', lastViolationReason: data.reason||'' }));
+      return buildOutput({ status: 'success' });
+    }
+    if (action === 'unblock_student') {
+      if (!TEACHER_PINS.includes(String(data.pin||'').trim())) return buildOutput({ status: 'unauthorized' });
+      const sKey = makeStudentKey(data.kelas, data.nama), nowMs = Date.now();
+      getUnblockSheet().appendRow([new Date(), sKey, data.nama||'', data.kelas||'', TEACHER_NAME, nowMs]);
+      const vSheet = getViolationSheet(), vLast = vSheet.getLastRow();
+      if (vLast > 1) {
+        const vRange = vSheet.getRange(2, 2, vLast - 1, 8).getValues();
+        for (let i = 0; i < vRange.length; i++) { if (String(vRange[i][0]) === sKey && String(vRange[i][7]) === 'AKTIF') vSheet.getRange(i + 2, 9).setValue('DIRESET'); }
+      }
+      const lSheet = getLiveSheet(), lLast = lSheet.getLastRow();
+      if (lLast > 1) {
+        const lKeys = lSheet.getRange(2, 2, lLast - 1, 1).getValues();
+        for (let i = lKeys.length - 1; i >= 0; i--) { if (String(lKeys[i][0]) === sKey) lSheet.deleteRow(i + 2); }
+      }
+      return buildOutput({ status: 'success', unblockedAtMs: nowMs });
+    }
+    if (action === 'delete_lks') {
+      if (!TEACHER_PINS.includes(String(data.pin||'').trim())) return buildOutput({ status: 'unauthorized' });
+      const sheet = getLksSheet(), lastRow = sheet.getLastRow();
+      let deleted = 0;
+      if (lastRow > 1 && data.idBukti) {
+        const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (let i = ids.length - 1; i >= 0; i--) {
+          if (String(ids[i][0]).trim() === String(data.idBukti).trim()) { sheet.deleteRow(i + 2); deleted++; }
+        }
+      }
+      const sKey = makeStudentKey(data.kelas, data.nama);
+      const lSheet = getLiveSheet(), lLast = lSheet.getLastRow();
+      if (lLast > 1 && data.nama) {
+        const lKeys = lSheet.getRange(2, 2, lLast - 1, 1).getValues();
+        for (let i = lKeys.length - 1; i >= 0; i--) { if (String(lKeys[i][0]) === sKey) lSheet.deleteRow(i + 2); }
+      }
+      return buildOutput({ status: 'success', deleted: deleted });
+    }
+    if (action === 'update_uraian') {
+      if (!TEACHER_PINS.includes(String(data.pin||'').trim())) return buildOutput({ status: 'unauthorized' });
+      const sheet = getLksSheet(), lastRow = sheet.getLastRow(), rec = data.record || {};
+      if (lastRow > 1 && rec.idBukti) {
+        const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();
+        for (let i = 0; i < ids.length; i++) {
+          if (String(ids[i][0]) === String(rec.idBukti)) {
+            sheet.getRange(i + 2, 8).setValue(rec.detailUraian || '');
+            sheet.getRange(i + 2, 11).setValue(JSON.stringify(rec));
+            return buildOutput({ status: 'success' });
+          }
+        }
+      }
+      return buildOutput({ status: 'not_found' });
+    }
+    return buildOutput({ status: 'error' });
+  } catch (err) { return buildOutput({ status: 'error', message: err.toString() }); } finally { try { lock.releaseLock(); } catch(e){} }
+}
+function doGet(e) {
+  const p = (e && e.parameter) ? e.parameter : {}, action = String(p.action || 'get_all').trim(), cb = p.callback ? String(p.callback).trim() : '';
+  if (action === 'ping') return buildOutput({ status: 'ok', teacher: TEACHER_NAME }, cb);
+  if (action === 'live_update') { upsertLiveRow(p); return buildOutput({ status: 'success' }, cb); }
+  if (action === 'check_student_status') {
+    const sKey = makeStudentKey(p.kelas, p.nama);
+    let latestUnblockMs = 0, isDisq = false, activeViol = 0;
+    const uS = getUnblockSheet(), uL = uS.getLastRow();
+    if (uL > 1) { const uD = uS.getRange(2,2,uL-1,5).getValues(); for (let i=0;i<uD.length;i++) if (String(uD[i][0])===sKey) latestUnblockMs = Math.max(latestUnblockMs, Number(uD[i][4]||0)); }
+    const vS = getViolationSheet(), vL = vS.getLastRow();
+    if (vL > 1) { const vD = vS.getRange(2,2,vL-1,8).getValues(); for (let i=0;i<vD.length;i++) if (String(vD[i][0])===sKey && String(vD[i][7])==='AKTIF') { activeViol = Math.max(activeViol, Number(vD[i][3]||0)); if (String(vD[i][4])==='Terdiskualifikasi' || activeViol>=3) isDisq = true; } }
+    return buildOutput({ status: 'success', isDisqualified: isDisq, activeViolations: activeViol, latestUnblockMs: latestUnblockMs }, cb);
+  }
+  if (!TEACHER_PINS.includes(String(p.pin||'').trim())) return buildOutput({ status: 'unauthorized', records: [], liveSessions: [], violations: [] }, cb);
+  const records = [], liveSessions = [], violations = [];
+  const lksS = getLksSheet(), lksL = lksS.getLastRow();
+  if (lksL > 1) { const col = lksS.getRange(2,11,lksL-1,1).getValues(); for (let i=col.length-1;i>=0;i--) { try { if (col[i][0]) records.push(JSON.parse(col[i][0])); } catch(e){} } }
+  const lvS = getLiveSheet(), lvL = lvS.getLastRow();
+  if (lvL > 1) { const col = lvS.getRange(2,16,lvL-1,1).getValues(); for (let i=col.length-1;i>=0;i--) { try { if (col[i][0]) liveSessions.push(JSON.parse(col[i][0])); } catch(e){} } }
+  const vS = getViolationSheet(), vL = vS.getLastRow();
+  if (vL > 1) { const rows = vS.getRange(2,1,vL-1,9).getValues(); for (let i=rows.length-1;i>=0;i--) { if (String(rows[i][8])!=='AKTIF') continue; violations.push({ timestamp: rows[i][0]?new Date(rows[i][0]).toISOString():'', studentKey: String(rows[i][1]||''), nama: String(rows[i][2]||''), kelas: String(rows[i][3]||''), violations: Number(rows[i][4]||0), status: String(rows[i][5]||'Peringatan'), reason: String(rows[i][6]||''), idBukti: String(rows[i][7]||'') }); } }
+  return buildOutput({ status: 'success', teacher: TEACHER_NAME, records: records, liveSessions: liveSessions, violations: violations }, cb);
+}`;
+    }
+
+    // =========================================================================
+    // 16. KOMUNIKASI CLOUD (POST & JSONP)
+    // =========================================================================
+    async function postToCloud(payload) {
+      const cloudUrl = getCloudUrl();
+      if (!cloudUrl) return false;
+      try {
+        await fetch(cloudUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify(payload)
         });
-        return { status: 'sent' };
+        return true;
       } catch (err) {
-        console.warn('Gagal kirim ke cloud:', err);
-        return null;
+        console.warn('Cloud POST warning:', err);
+        return false;
       }
     }
 
     function jsonpGet(url) {
       return new Promise((resolve) => {
-        const cbName = 'cbtCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        if (!url) {
+          resolve(null);
+          return;
+        }
+        const cbName = '__cbtJsonpCb_' + Date.now() + '_' + Math.floor(Math.random() * 100000);
         const script = document.createElement('script');
+        let settled = false;
+
+        const cleanup = () => {
+          if (settled) return;
+          settled = true;
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
         const timer = setTimeout(() => {
           cleanup();
           resolve(null);
-        }, 9000);
-
-        function cleanup() {
-          clearTimeout(timer);
-          delete window[cbName];
-          if (script.parentNode) script.parentNode.removeChild(script);
-        }
+        }, 8000);
 
         window[cbName] = (data) => {
+          clearTimeout(timer);
           cleanup();
           resolve(data);
         };
 
-        const sep = url.includes('?') ? '&' : '?';
-        script.src = `${url}${sep}callback=${cbName}`;
         script.onerror = () => {
+          clearTimeout(timer);
           cleanup();
           resolve(null);
         };
+
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = `${url}${sep}callback=${cbName}&_t=${Date.now()}`;
         document.body.appendChild(script);
       });
     }
 
-    async function syncFromCloud(showFeedback = false) {
-      const url = getCloudUrl();
-      if (!url) {
-        if (showFeedback) showToast('Masukkan URL Google Apps Script di tab Pengaturan & Cloud terlebih dahulu.', 'warning');
+    async function syncFromCloud(showNotification = false) {
+      const cloudUrl = getCloudUrl();
+      const indicator = document.getElementById('teacher-cloud-indicator');
+      if (!cloudUrl) {
+        if (indicator) {
+          indicator.textContent = 'Mode Lokal';
+          indicator.className = 'px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-bold';
+        }
         return;
       }
 
-      const data = await jsonpGet(`${url}?action=get_all&pin=${encodeURIComponent(activeTeacherPin)}`);
-      if (!data || data.status !== 'success') {
-        document.getElementById('teacher-cloud-indicator').textContent = '⚠️ Cloud Belum Terhubung';
-        if (showFeedback) showToast('Gagal terhubung ke Google Sheets. Periksa URL Web App dan akses deployment.', 'error');
+      const pin = activeTeacherPin || CONFIG.TEACHER_PINS[0];
+      const res = await jsonpGet(`${cloudUrl}?action=get_all&pin=${encodeURIComponent(pin)}`);
+
+      if (!res || res.status !== 'success') {
+        if (indicator) {
+          indicator.textContent = '⚠️ Gagal Terhubung';
+          indicator.className = 'px-2.5 py-0.5 rounded-full bg-red-100 text-red-700 text-[11px] font-bold';
+        }
+        if (showNotification) {
+          showToast('Gagal terhubung ke URL Google Apps Script. Periksa URL dan izin akses ("Siapa saja").', 'error');
+        }
         return;
       }
 
-      document.getElementById('teacher-cloud-indicator').textContent = '☁️ Terhubung Cloud';
-      if (Array.isArray(data.records)) {
-        const localRecs = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
-        const map = new Map();
-        localRecs.forEach(r => map.set(r.idBukti, r));
-        data.records.forEach(r => { if (r && r.idBukti) map.set(r.idBukti, r); });
-        safeSetStorage(CONFIG.STORAGE_KEYS.RESULTS, JSON.stringify(Array.from(map.values())));
+      if (indicator) {
+        indicator.textContent = '☁️ Cloud Terhubung';
+        indicator.className = 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold';
       }
-      if (Array.isArray(data.liveSessions)) {
-        cloudLiveSessions = data.liveSessions;
+
+      if (Array.isArray(res.records)) {
+        const localResults = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
+        const mergedById = new Map();
+        localResults.forEach(r => { if (r && r.idBukti) mergedById.set(r.idBukti, r); });
+        res.records.forEach(r => { if (r && r.idBukti) mergedById.set(r.idBukti, r); });
+        safeSetStorage(CONFIG.STORAGE_KEYS.RESULTS, JSON.stringify(Array.from(mergedById.values())));
+      }
+
+      if (Array.isArray(res.liveSessions)) {
+        cloudLiveSessions = res.liveSessions;
       }
 
       updateSidebarBadges();
@@ -3478,161 +3748,13 @@
       renderAnalisisButirSoal();
       renderAnalisisPerNomor();
 
-      if (showFeedback) showToast('Data LKS & Pantauan Live berhasil disinkronkan dari Google Sheets.', 'success');
-    }
-
-    function initAppsScriptTemplate() {
-      const el = document.getElementById('apps-script-template');
-      if (!el) return;
-      el.value = [
-        "const TEACHER_NAME = 'Yulin Kamumu, S.Pd.';",
-        "const TEACHER_PINS = ['250194'];",
-        "const SHEETS = { LKS: 'Rekap_LKS_IX', LIVE: 'Live_Monitor_IX', VIOLATION: 'Pelanggaran_Log_IX', UNBLOCK: 'Izin_Ujian_Ulang_IX' };",
-        "",
-        "function getOrCreateSheet(name, headers) {",
-        "  const ss = SpreadsheetApp.getActiveSpreadsheet();",
-        "  let s = ss.getSheetByName(name);",
-        "  if (!s) { s = ss.insertSheet(name); s.appendRow(headers); s.getRange(1,1,1,headers.length).setFontWeight('bold'); }",
-        "  return s;",
-        "}",
-        "function getLksSheet() { return getOrCreateSheet(SHEETS.LKS, ['Timestamp','ID Bukti','Nama Siswa','Kelas','Nilai Objektif','Skor PG','Skor BS','Status Uraian','Pelanggaran','Waktu Selesai','Payload_LKS_JSON']); }",
-        "function getLiveSheet() { return getOrCreateSheet(SHEETS.LIVE, ['UpdatedAt','StudentKey','ID Sesi','Nama Siswa','Kelas','Status','Terjawab','Total Soal','Soal Aktif','Live Skor','Poin PG','Poin BS','Sisa Detik','Pelanggaran','Alasan Pelanggaran Terakhir','Payload_JSON']); }",
-        "function getViolationSheet() { return getOrCreateSheet(SHEETS.VIOLATION, ['Timestamp','StudentKey','Nama Siswa','Kelas','Jumlah Pelanggaran','Status','Alasan','ID Sesi','Aktif']); }",
-        "function getUnblockSheet() { return getOrCreateSheet(SHEETS.UNBLOCK, ['UnblockedAt','StudentKey','Nama Siswa','Kelas','Diizinkan Oleh','EpochMs']); }",
-        "function makeStudentKey(k, n) { return String(k||'').trim().toLowerCase() + '__' + String(n||'').trim().toLowerCase(); }",
-        "function buildOutput(obj, cb) {",
-        "  const txt = JSON.stringify(obj);",
-        "  if (cb && /^[a-zA-Z0-9_$.]+$/.test(cb)) return ContentService.createTextOutput(cb + '(' + txt + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);",
-        "  return ContentService.createTextOutput(txt).setMimeType(ContentService.MimeType.JSON);",
-        "}",
-        "function upsertLiveRow(data) {",
-        "  const sheet = getLiveSheet(), sKey = makeStudentKey(data.kelas, data.nama), lastRow = sheet.getLastRow();",
-        "  let targetRow = -1;",
-        "  if (lastRow > 1) {",
-        "    const keys = sheet.getRange(2, 2, lastRow - 1, 1).getValues();",
-        "    for (let i = 0; i < keys.length; i++) { if (String(keys[i][0]) === sKey) { targetRow = i + 2; break; } }",
-        "  }",
-        "  const row = [new Date(), sKey, data.idBukti||'', data.nama||'', data.kelas||'', data.status||'Sedang Ujian', data.answeredCount??0, data.totalQuestions??25, data.currentQuestionNo??1, data.liveScore??0, data.skorPG??0, data.skorBS??0, data.remainingSeconds??0, data.violations??0, data.lastViolationReason||'', JSON.stringify(Object.assign({}, data, { studentKey: sKey, updatedAtIso: new Date().toISOString() }))];",
-        "  if (targetRow > 0) sheet.getRange(targetRow, 1, 1, row.length).setValues([row]); else sheet.appendRow(row);",
-        "}",
-        "function doPost(e) {",
-        "  const lock = LockService.getScriptLock();",
-        "  try {",
-        "    lock.waitLock(10000);",
-        "    const data = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : '{}');",
-        "    const action = data.action || 'submit_lks';",
-        "    if (action === 'submit_lks') {",
-        "      const sheet = getLksSheet(), lastRow = sheet.getLastRow();",
-        "      const payload = Object.assign({}, data); delete payload.action;",
-        "      let existingRow = -1;",
-        "      if (lastRow > 1 && payload.idBukti) {",
-        "        const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();",
-        "        for (let i = 0; i < ids.length; i++) { if (String(ids[i][0]) === String(payload.idBukti)) { existingRow = i + 2; break; } }",
-        "      }",
-        "      const row = [new Date(), payload.idBukti||'', payload.nama||'', payload.kelas||'', payload.nilaiObjektif??payload.skorAkhir??0, payload.detailPG||'', payload.detailBS||'', payload.detailUraian||'', payload.pelanggaran??0, payload.waktuSelesai||'', JSON.stringify(payload)];",
-        "      if (existingRow > 0) sheet.getRange(existingRow, 1, 1, row.length).setValues([row]); else sheet.appendRow(row);",
-        "      upsertLiveRow({ idBukti: payload.idBukti, nama: payload.nama, kelas: payload.kelas, status: payload.isDisqualified ? 'Terdiskualifikasi' : 'Selesai', answeredCount: payload.answeredCount??25, totalQuestions: 25, currentQuestionNo: 25, liveScore: payload.nilaiObjektif??payload.skorAkhir??0, skorPG: payload.skorPG??0, skorBS: payload.skorBS??0, remainingSeconds: 0, violations: payload.pelanggaran??0, lastViolationReason: payload.lastViolationReason||'' });",
-        "      return buildOutput({ status: 'success', action: 'submit_lks' });",
-        "    }",
-        "    if (action === 'live_update') { upsertLiveRow(data); return buildOutput({ status: 'success' }); }",
-        "    if (action === 'log_violation') {",
-        "      const sKey = makeStudentKey(data.kelas, data.nama);",
-        "      getViolationSheet().appendRow([new Date(), sKey, data.nama||'', data.kelas||'', data.violations??1, data.isDisqualified ? 'Terdiskualifikasi' : 'Peringatan', data.reason||'', data.idBukti||'', 'AKTIF']);",
-        "      upsertLiveRow(Object.assign({}, data, { status: data.isDisqualified ? 'Terdiskualifikasi' : 'Sedang Ujian', lastViolationReason: data.reason||'' }));",
-        "      return buildOutput({ status: 'success' });",
-        "    }",
-        "    if (action === 'unblock_student') {",
-        "      if (!TEACHER_PINS.includes(String(data.pin||'').trim())) return buildOutput({ status: 'unauthorized' });",
-        "      const sKey = makeStudentKey(data.kelas, data.nama), nowMs = Date.now();",
-        "      getUnblockSheet().appendRow([new Date(), sKey, data.nama||'', data.kelas||'', TEACHER_NAME, nowMs]);",
-        "      const vSheet = getViolationSheet(), vLast = vSheet.getLastRow();",
-        "      if (vLast > 1) {",
-        "        const vRange = vSheet.getRange(2, 2, vLast - 1, 8).getValues();",
-        "        for (let i = 0; i < vRange.length; i++) { if (String(vRange[i][0]) === sKey && String(vRange[i][7]) === 'AKTIF') vSheet.getRange(i + 2, 9).setValue('DIRESET'); }",
-        "      }",
-        "      const lSheet = getLiveSheet(), lLast = lSheet.getLastRow();",
-        "      if (lLast > 1) {",
-        "        const lKeys = lSheet.getRange(2, 2, lLast - 1, 1).getValues();",
-        "        for (let i = lKeys.length - 1; i >= 0; i--) { if (String(lKeys[i][0]) === sKey) lSheet.deleteRow(i + 2); }",
-        "      }",
-        "      return buildOutput({ status: 'success', unblockedAtMs: nowMs });",
-        "    }",
-        "    if (action === 'delete_lks') {",
-        "      if (!TEACHER_PINS.includes(String(data.pin||'').trim())) return buildOutput({ status: 'unauthorized' });",
-        "      const sheet = getLksSheet(), lastRow = sheet.getLastRow();",
-        "      let deleted = 0;",
-        "      if (lastRow > 1 && data.idBukti) {",
-        "        const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();",
-        "        for (let i = ids.length - 1; i >= 0; i--) {",
-        "          if (String(ids[i][0]).trim() === String(data.idBukti).trim()) { sheet.deleteRow(i + 2); deleted++; }",
-        "        }",
-        "      }",
-        "      const sKey = makeStudentKey(data.kelas, data.nama);",
-        "      const lSheet = getLiveSheet(), lLast = lSheet.getLastRow();",
-        "      if (lLast > 1 && data.nama) {",
-        "        const lKeys = lSheet.getRange(2, 2, lLast - 1, 1).getValues();",
-        "        for (let i = lKeys.length - 1; i >= 0; i--) { if (String(lKeys[i][0]) === sKey) lSheet.deleteRow(i + 2); }",
-        "      }",
-        "      return buildOutput({ status: 'success', deleted: deleted });",
-        "    }",
-        "    if (action === 'update_uraian') {",
-        "      if (!TEACHER_PINS.includes(String(data.pin||'').trim())) return buildOutput({ status: 'unauthorized' });",
-        "      const sheet = getLksSheet(), lastRow = sheet.getLastRow(), rec = data.record || {};",
-        "      if (lastRow > 1 && rec.idBukti) {",
-        "        const ids = sheet.getRange(2, 2, lastRow - 1, 1).getValues();",
-        "        for (let i = 0; i < ids.length; i++) {",
-        "          if (String(ids[i][0]) === String(rec.idBukti)) {",
-        "            sheet.getRange(i + 2, 8).setValue(rec.detailUraian || '');",
-        "            sheet.getRange(i + 2, 11).setValue(JSON.stringify(rec));",
-        "            return buildOutput({ status: 'success' });",
-        "          }",
-        "        }",
-        "      }",
-        "      return buildOutput({ status: 'not_found' });",
-        "    }",
-        "    return buildOutput({ status: 'error' });",
-        "  } catch (err) { return buildOutput({ status: 'error', message: err.toString() }); } finally { try { lock.releaseLock(); } catch(e){} }",
-        "}",
-        "function doGet(e) {",
-        "  const p = (e && e.parameter) ? e.parameter : {}, action = String(p.action || 'get_all').trim(), cb = p.callback ? String(p.callback).trim() : '';",
-        "  if (action === 'ping') return buildOutput({ status: 'ok', teacher: TEACHER_NAME }, cb);",
-        "  if (action === 'check_student_status') {",
-        "    const sKey = makeStudentKey(p.kelas, p.nama);",
-        "    let latestUnblockMs = 0, isDisq = false, activeViol = 0;",
-        "    const uS = getUnblockSheet(), uL = uS.getLastRow();",
-        "    if (uL > 1) { const uD = uS.getRange(2,2,uL-1,5).getValues(); for (let i=0;i<uD.length;i++) if (String(uD[i][0])===sKey) latestUnblockMs = Math.max(latestUnblockMs, Number(uD[i][4]||0)); }",
-        "    const vS = getViolationSheet(), vL = vS.getLastRow();",
-        "    if (vL > 1) { const vD = vS.getRange(2,2,vL-1,8).getValues(); for (let i=0;i<vD.length;i++) if (String(vD[i][0])===sKey && String(vD[i][7])==='AKTIF') { activeViol = Math.max(activeViol, Number(vD[i][3]||0)); if (String(vD[i][4])==='Terdiskualifikasi' || activeViol>=3) isDisq = true; } }",
-        "    return buildOutput({ status: 'success', isDisqualified: isDisq, activeViolations: activeViol, latestUnblockMs: latestUnblockMs }, cb);",
-        "  }",
-        "  if (!TEACHER_PINS.includes(String(p.pin||'').trim())) return buildOutput({ status: 'unauthorized', records: [], liveSessions: [], violations: [] }, cb);",
-        "  const records = [], liveSessions = [], violations = [];",
-        "  const lksS = getLksSheet(), lksL = lksS.getLastRow();",
-        "  if (lksL > 1) { const col = lksS.getRange(2,11,lksL-1,1).getValues(); for (let i=col.length-1;i>=0;i--) { try { if (col[i][0]) records.push(JSON.parse(col[i][0])); } catch(e){} } }",
-        "  const lvS = getLiveSheet(), lvL = lvS.getLastRow();",
-        "  if (lvL > 1) { const col = lvS.getRange(2,16,lvL-1,1).getValues(); for (let i=col.length-1;i>=0;i--) { try { if (col[i][0]) liveSessions.push(JSON.parse(col[i][0])); } catch(e){} } }",
-        "  const vS = getViolationSheet(), vL = vS.getLastRow();",
-        "  if (vL > 1) { const rows = vS.getRange(2,1,vL-1,9).getValues(); for (let i=rows.length-1;i>=0;i--) { if (String(rows[i][8])!=='AKTIF') continue; violations.push({ timestamp: rows[i][0]?new Date(rows[i][0]).toISOString():'', studentKey: String(rows[i][1]||''), nama: String(rows[i][2]||''), kelas: String(rows[i][3]||''), violations: Number(rows[i][4]||0), status: String(rows[i][5]||'Peringatan'), reason: String(rows[i][6]||''), idBukti: String(rows[i][7]||'') }); } }",
-        "  return buildOutput({ status: 'success', teacher: TEACHER_NAME, records: records, liveSessions: liveSessions, violations: violations }, cb);",
-        "}"
-      ].join('\n');
-    }
-
-    function copyAppsScriptCode() {
-      const el = document.getElementById('apps-script-template');
-      if (!el) return;
-      el.select();
-      el.setSelectionRange(0, 99999);
-      try {
-        document.execCommand('copy');
-        showToast('Kode Google Apps Script berhasil disalin ke clipboard.', 'success');
-      } catch (e) {
-        showToast('Silakan blok dan salin manual isi kotak Kode.gs.', 'warning');
+      if (showNotification) {
+        showToast('Berhasil terhubung dan menyinkronkan data dengan Google Sheets!', 'success');
       }
     }
 
     // =========================================================================
-    // 16. INISIALISASI SAAT HALAMAN DIMUAT
+    // 17. INISIALISASI HALAMAN SAAT PERTAMA DIBUKA
     // =========================================================================
     window.addEventListener('DOMContentLoaded', () => {
       try {
@@ -3643,20 +3765,27 @@
           safeSetStorage(CONFIG.STORAGE_KEYS.CLOUD_URL, cloudFromQuery);
         }
 
-        if (getCloudUrl()) {
-          const pill = document.getElementById('cloud-status-pill');
-          if (pill) pill.textContent = '☁️ Terhubung';
-        }
+        updateLoginCloudPill();
+
         // Pulihkan sesi ujian yang sedang berjalan jika halaman tidak sengaja ter-refresh
         const savedSessionRaw = safeGetStorage(CONFIG.STORAGE_KEYS.SESSION, '');
         if (savedSessionRaw) {
           const parsed = JSON.parse(savedSessionRaw);
-          if (parsed && !parsed.isFinished && parsed.remainingSeconds > 0) {
+          if (parsed && !parsed.isFinished && parsed.nama && parsed.kelas) {
             activeSession = parsed;
             enterExamWorkspace();
-            showToast('Sesi ujian Anda dipulihkan otomatis.', 'info');
+            showToast('Melanjutkan sesi ujian Anda yang sedang berjalan.', 'info');
           }
         }
+
+        window.addEventListener('storage', () => {
+          updateLoginCloudPill();
+          if (isTeacherAuthorized) {
+            updateSidebarBadges();
+            renderBerandaLive();
+            renderDasborLksSiswa();
+          }
+        });
       } catch (err) {
         console.error('Initialization error:', err);
       }
