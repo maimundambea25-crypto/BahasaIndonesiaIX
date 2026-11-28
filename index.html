@@ -578,6 +578,22 @@
 
     <!-- TAB 2: HASIL LKS PESERTA & KOREKSI URAIAN -->
     <div id="teacher-tab-lks" class="hidden space-y-4">
+      <!-- Ringkasan Status Koreksi LKS -->
+      <div class="grid grid-cols-3 gap-3">
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Total LKS Masuk</div>
+          <div id="lks-summary-total" class="text-lg sm:text-xl font-black text-slate-900 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-emerald-200">
+          <div class="text-[11px] font-bold text-emerald-700">Sudah Koreksi Uraian</div>
+          <div id="lks-summary-graded" class="text-lg sm:text-xl font-black text-emerald-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-amber-200">
+          <div class="text-[11px] font-bold text-amber-700">Menunggu Koreksi Uraian</div>
+          <div id="lks-summary-pending" class="text-lg sm:text-xl font-black text-amber-800 mt-0.5">0</div>
+        </div>
+      </div>
+
       <div class="bg-white rounded-3xl p-4 border border-slate-200 flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <select id="filter-kelas-lks" onchange="renderDasborLksSiswa()" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
@@ -596,14 +612,24 @@
           />
         </div>
 
-        <button
-          type="button"
-          id="btn-export-excel"
-          onclick="exportResultsExcel(this)"
-          class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-xs font-extrabold shadow-xs transition cursor-pointer"
-        >
-          📥 Unduh Rekap Nilai (Excel)
-        </button>
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            id="btn-export-excel-all"
+            onclick="exportResultsExcel('ALL_ROSTER', this)"
+            class="px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-extrabold shadow-xs transition cursor-pointer"
+          >
+            📥 Unduh Rekap Semua Peserta (93 Siswa)
+          </button>
+          <button
+            type="button"
+            id="btn-export-excel"
+            onclick="exportResultsExcel('FILTERED', this)"
+            class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-emerald-950 text-xs font-extrabold shadow-xs transition cursor-pointer"
+          >
+            📊 Unduh LKS Terkumpul (Excel)
+          </button>
+        </div>
       </div>
 
       <div class="bg-white rounded-3xl border border-slate-200 shadow-xs overflow-hidden">
@@ -615,7 +641,7 @@
                 <th class="p-3">Nama Peserta &amp; ID</th>
                 <th class="p-3">Kelas</th>
                 <th class="p-3 text-center">PG / BS</th>
-                <th class="p-3 text-center">Uraian</th>
+                <th class="p-3 text-center">Skor Uraian</th>
                 <th class="p-3 text-center">Nilai Akhir</th>
                 <th class="p-3 text-center">Ketuntasan</th>
                 <th class="p-3 text-center">Aksi LKS</th>
@@ -2366,6 +2392,13 @@
       const searchQ = (document.getElementById('search-lks-nama')?.value || '').trim().toLowerCase();
       const kkm = getTeacherKKM();
 
+      const totalEl = document.getElementById('lks-summary-total');
+      const gradedEl = document.getElementById('lks-summary-graded');
+      const pendingEl = document.getElementById('lks-summary-pending');
+      if (totalEl) totalEl.textContent = results.length;
+      if (gradedEl) gradedEl.textContent = results.filter(r => Boolean(r.uraianGraded)).length;
+      if (pendingEl) pendingEl.textContent = results.filter(r => !r.uraianGraded).length;
+
       const indexed = results.map((r, originalIdx) => ({ r, originalIdx }));
       const filtered = indexed.filter(({ r }) => {
         const matchKelas = filterKelas === 'ALL' || r.kelas === filterKelas;
@@ -2387,7 +2420,17 @@
 
         const uraianBadge = m.isGraded
           ? `<span class="font-extrabold text-emerald-800">${m.skorUraian}/20</span><span class="block text-[10px] text-emerald-600">Terkoreksi ✓</span>`
-          : `<span class="font-bold text-amber-700">Belum</span><span class="block text-[10px] text-slate-400">Klik Lihat LKS</span>`;
+          : `<span class="font-bold text-amber-700">Belum</span><span class="block text-[10px] text-slate-400">Klik Koreksi Uraian</span>`;
+
+        const nilaiAkhirCell = m.isGraded
+          ? `<span class="px-2.5 py-0.5 rounded-lg bg-emerald-900 text-amber-300 text-sm font-black">${m.nilaiAkhir}</span>
+             <span class="block text-[10px] font-bold text-emerald-800 mt-0.5">Final (${m.totalPoin}/65 poin)</span>`
+          : `<span class="text-sm font-black text-slate-800">${m.nilaiObjektif}</span>
+             <span class="block text-[10px] text-amber-700 font-semibold">Objektif (${m.poinObj}/45)</span>`;
+
+        const koreksiBtnClass = m.isGraded
+          ? 'bg-emerald-800 hover:bg-emerald-900 text-white'
+          : 'bg-amber-500 hover:bg-amber-600 text-emerald-950';
 
         return `
           <tr class="hover:bg-slate-50">
@@ -2402,15 +2445,12 @@
               <span class="block text-[11px] text-blue-700 font-bold">BS: ${m.poinBS}/30</span>
             </td>
             <td class="p-3 text-center">${uraianBadge}</td>
-            <td class="p-3 text-center">
-              <span class="text-sm font-black text-slate-900">${m.nilaiAkhir}</span>
-              <span class="block text-[10px] text-slate-400">${m.totalPoin}/65 poin</span>
-            </td>
+            <td class="p-3 text-center">${nilaiAkhirCell}</td>
             <td class="p-3 text-center">${statusBadge}</td>
             <td class="p-3 text-center">
               <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                <button type="button" onclick="openLksSiswaModal(${originalIdx})" class="px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-bold cursor-pointer">👁️ Lihat LKS</button>
-                <button type="button" onclick="exportSingleLksSiswaExcel(${originalIdx})" class="px-2.5 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-[11px] font-bold cursor-pointer">📥 Excel</button>
+                <button type="button" onclick="openLksSiswaModal(${originalIdx})" class="px-2.5 py-1.5 rounded-lg ${koreksiBtnClass} text-[11px] font-extrabold cursor-pointer">✏️ ${m.isGraded ? 'Lihat / Edit Nilai' : 'Koreksi Uraian'}</button>
+                <button type="button" onclick="exportSingleLksSiswaExcel(${originalIdx})" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-[11px] font-bold cursor-pointer">📥 Excel</button>
                 <button type="button" onclick="deleteStudentLks(${originalIdx}, this)" class="px-2.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer">🗑️ Hapus</button>
               </div>
             </td>
@@ -2521,14 +2561,17 @@
           ? escapeLksHtml(it.jawabanTeks)
           : (it.ditulis ? '✓ Ditulis pada lembar kertas jawaban' : 'Belum dikerjakan');
         const skorU = (r.uraianScores && r.uraianScores[q.id] !== undefined) ? Number(r.uraianScores[q.id]) : Number(it.skor ?? 0);
+        const quickBtns = [0, 1, 2, 3, 4].map(val =>
+          `<button type="button" onclick="setQuickUraianScore(${q.id}, ${val})" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-emerald-700 hover:text-white text-[10px] font-extrabold text-slate-700 border border-slate-300 transition cursor-pointer">${val}</button>`
+        ).join('');
         return `<tr class="border-b border-slate-200">
           <td class="p-2 font-bold text-center">${q.id}</td>
           <td class="p-2">${escapeLksHtml(q.pertanyaan)}</td>
           <td class="p-2 whitespace-pre-line font-medium bg-amber-50/40">${jwb}</td>
           <td class="p-2 text-slate-600">${escapeLksHtml(q.kunci)}</td>
-          <td class="p-2 text-center">
-            <input type="number" id="grade-uraian-${q.id}" min="0" max="${q.bobot || 4}" step="0.5" value="${skorU}" class="w-16 px-2 py-1 rounded-lg border border-slate-300 text-center font-black text-emerald-900" />
-            <span class="block text-[10px] text-slate-400">Maks ${q.bobot || 4}</span>
+          <td class="p-2 text-center space-y-1.5">
+            <input type="number" id="grade-uraian-${q.id}" min="0" max="${q.bobot || 4}" step="0.5" value="${skorU}" oninput="previewUraianLiveScore()" class="w-16 px-2 py-1 rounded-lg border-2 border-emerald-600 text-center font-black text-emerald-950" />
+            <div class="flex items-center justify-center gap-0.5">${quickBtns}</div>
           </td>
         </tr>`;
       }).join('');
@@ -2537,15 +2580,15 @@
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
           <div class="p-3 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] font-bold text-emerald-800">Poin PG</div><div class="text-base font-black text-emerald-950">${m.poinPG} / 15</div></div>
           <div class="p-3 rounded-2xl bg-blue-50 border border-blue-200"><div class="text-[10px] font-bold text-blue-800">Poin B/S</div><div class="text-base font-black text-blue-950">${m.poinBS} / 30</div></div>
-          <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-800">Skor Uraian</div><div class="text-base font-black text-amber-950">${m.skorUraian} / 20</div></div>
-          <div class="p-3 rounded-2xl bg-slate-900 text-white"><div class="text-[10px] font-bold text-amber-300">Nilai Akhir</div><div class="text-base font-black">${m.nilaiAkhir} (${m.predikat.split(' ')[0]})</div></div>
+          <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-800">Skor Uraian (Live)</div><div id="live-modal-uraian-score" class="text-base font-black text-amber-950">${m.skorUraian} / 20</div></div>
+          <div class="p-3 rounded-2xl bg-slate-900 text-white"><div class="text-[10px] font-bold text-amber-300">Nilai Akhir (Skala 100)</div><div id="live-modal-final-score" class="text-base font-black">${m.nilaiAkhir} (${m.predikat.split(' ')[0]})</div><div id="live-modal-final-detail" class="text-[10px] text-slate-300 mt-0.5">Total ${m.totalPoin}/65 poin</div></div>
         </div>
 
         <div class="space-y-2">
-          <h4 class="font-extrabold text-amber-900 bg-amber-100 px-3 py-1.5 rounded-xl">Bagian III: Koreksi Uraian (No. 21–25)</h4>
+          <h4 class="font-extrabold text-amber-900 bg-amber-100 px-3 py-1.5 rounded-xl">Bagian III: Koreksi Uraian (No. 21–25) — Masukkan Skor 0 s.d. 4 per Soal</h4>
           <div class="overflow-x-auto border border-slate-200 rounded-2xl">
             <table class="w-full text-xs text-left">
-              <thead class="bg-slate-800 text-white"><tr><th class="p-2 text-center w-12">No</th><th class="p-2">Soal</th><th class="p-2">Jawaban Siswa</th><th class="p-2">Kunci / Rubrik</th><th class="p-2 text-center w-24">Skor (0-4)</th></tr></thead>
+              <thead class="bg-slate-800 text-white"><tr><th class="p-2 text-center w-12">No</th><th class="p-2">Soal</th><th class="p-2">Jawaban Siswa</th><th class="p-2">Kunci / Rubrik</th><th class="p-2 text-center w-28">Skor (0-4)</th></tr></thead>
               <tbody>${urRows}</tbody>
             </table>
           </div>
@@ -2580,50 +2623,276 @@
       activeLksViewerIndex = -1;
     }
 
+    function setQuickUraianScore(qId, val) {
+      const input = document.getElementById(`grade-uraian-${qId}`);
+      if (!input) return;
+      input.value = val;
+      previewUraianLiveScore();
+    }
+
+    function previewUraianLiveScore() {
+      if (activeLksViewerIndex < 0) return;
+      const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
+      const r = results[activeLksViewerIndex];
+      if (!r) return;
+
+      let sumUraian = 0;
+      dbSoal.filter(q => q.tipe === 'URAIAN').forEach(q => {
+        const raw = Number(document.getElementById(`grade-uraian-${q.id}`)?.value || 0);
+        const clamped = Math.max(0, Math.min(q.bobot || 4, raw));
+        sumUraian += clamped;
+      });
+
+      const poinObj = Number(r.skorPG || 0) + Number(r.skorBS || 0);
+      const totalPoin = poinObj + sumUraian;
+      const nilaiAkhir = Math.round((totalPoin / 65) * 100);
+      const kkm = getTeacherKKM();
+
+      let predikat = 'D';
+      if (nilaiAkhir >= 90) predikat = 'A';
+      else if (nilaiAkhir >= 80) predikat = 'B';
+      else if (nilaiAkhir >= kkm) predikat = 'C';
+
+      const uEl = document.getElementById('live-modal-uraian-score');
+      const fEl = document.getElementById('live-modal-final-score');
+      const dEl = document.getElementById('live-modal-final-detail');
+      if (uEl) uEl.textContent = `${sumUraian} / 20`;
+      if (fEl) fEl.textContent = `${nilaiAkhir} (${predikat} • ${nilaiAkhir >= kkm ? 'Tuntas' : 'Remedial'})`;
+      if (dEl) dEl.textContent = `Total ${totalPoin}/65 poin`;
+    }
+
     async function saveUraianGrades() {
       if (activeLksViewerIndex < 0) return;
       const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
       const r = results[activeLksViewerIndex];
       if (!r) return;
 
-      const newScores = {};
-      let sumUraian = 0;
-      dbSoal.filter(q => q.tipe === 'URAIAN').forEach(q => {
-        const raw = Number(document.getElementById(`grade-uraian-${q.id}`)?.value || 0);
-        const clamped = Math.max(0, Math.min(q.bobot || 4, raw));
-        newScores[q.id] = clamped;
-        sumUraian += clamped;
-        if (r.itemResponses && r.itemResponses[q.id]) {
-          r.itemResponses[q.id].skor = clamped;
+      const saveBtn = document.getElementById('btn-save-uraian-scores');
+      const origText = saveBtn ? saveBtn.textContent : '';
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '⏳ Menyimpan...';
+      }
+
+      try {
+        const newScores = {};
+        let sumUraian = 0;
+        dbSoal.filter(q => q.tipe === 'URAIAN').forEach(q => {
+          const raw = Number(document.getElementById(`grade-uraian-${q.id}`)?.value || 0);
+          const clamped = Math.max(0, Math.min(q.bobot || 4, raw));
+          newScores[q.id] = clamped;
+          sumUraian += clamped;
+          if (r.itemResponses && r.itemResponses[q.id]) {
+            r.itemResponses[q.id].skor = clamped;
+          }
+        });
+
+        r.uraianScores = newScores;
+        r.uraianGraded = true;
+        const m = computeResultMetrics(r);
+        r.detailUraian = `Skor Uraian: ${sumUraian}/20 | Nilai Akhir: ${m.nilaiAkhir}`;
+        r.skorAkhir = m.nilaiAkhir;
+        r.nilaiAkhirFinal = m.nilaiAkhir;
+
+        results[activeLksViewerIndex] = r;
+        safeSetStorage(CONFIG.STORAGE_KEYS.RESULTS, JSON.stringify(results));
+
+        // Kirim ke Google Sheets lewat 2 aksi bawaan Kode.gs agar kolom JSON maupun kolom Nilai di Spreadsheet terbarui otomatis tanpa perlu ubah Kode.gs
+        await postToCloud({
+          action: 'update_uraian',
+          pin: activeTeacherPin,
+          record: r
+        });
+        await postToCloud(Object.assign(
+          { action: 'submit_lks', answeredCount: 25 },
+          r,
+          { nilaiObjektif: m.nilaiAkhir, skorAkhir: m.nilaiAkhir }
+        ));
+
+        renderDasborLksSiswa();
+        renderRekapPerKelas();
+        renderAnalisisButirSoal();
+        renderAnalisisPerNomor();
+        closeLksSiswaModal();
+        showToast(`Nilai Akhir "${r.nama}" berhasil disimpan: ${m.nilaiAkhir} (${m.predikat}).`, 'success');
+      } finally {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = origText || '💾 Simpan Koreksi Uraian';
         }
-      });
+      }
+    }
+    async function exportResultsExcel(mode = 'ALL_ROSTER', btnEl = null) {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum siap. Periksa koneksi internet Anda.', 'error');
+        return;
+      }
 
-      r.uraianScores = newScores;
-      r.uraianGraded = true;
-      r.detailUraian = `Skor Uraian: ${sumUraian}/20 (Terkoreksi)`;
-      const m = computeResultMetrics(r);
-      r.skorAkhir = m.nilaiAkhir;
+      const origHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '⏳ Menyiapkan Rekap...';
+      }
 
-      results[activeLksViewerIndex] = r;
-      safeSetStorage(CONFIG.STORAGE_KEYS.RESULTS, JSON.stringify(results));
+      try {
+        // Sinkronkan dulu dari Google Sheets jika terhubung agar seluruh hasil siswa dari perangkat lain ikut terekap
+        if (getCloudUrl()) {
+          await syncFromCloud(false);
+        }
 
-      await postToCloud({
-        action: 'update_uraian',
-        pin: activeTeacherPin,
-        record: r
-      });
+        const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
+        const filterKelas = document.getElementById('filter-kelas-lks')?.value || 'ALL';
+        const kkm = getTeacherKKM();
+        const wb = XLSX.utils.book_new();
 
-      renderDasborLksSiswa();
-      renderRekapPerKelas();
-      renderAnalisisButirSoal();
-      renderAnalisisPerNomor();
-      closeLksSiswaModal();
-      showToast(`Koreksi uraian "${r.nama}" tersimpan (Nilai Akhir: ${m.nilaiAkhir}).`, 'success');
+        // Petakan LKS terbaru/terkoreksi per siswa berdasarkan Kelas + Nama
+        const latestByStudent = new Map();
+        const totalRecs = results.length;
+        results.forEach((rec, idx) => {
+          const key = makeStudentKey(rec.kelas, rec.nama);
+          const timeMs = getRecordTimestampMs(rec, idx, totalRecs);
+          if (!latestByStudent.has(key)) {
+            latestByStudent.set(key, { rec, timeMs });
+          } else {
+            const prev = latestByStudent.get(key);
+            const preferNew = (rec.uraianGraded && !prev.rec.uraianGraded) ||
+              (Boolean(rec.uraianGraded) === Boolean(prev.rec.uraianGraded) && timeMs > prev.timeMs);
+            if (preferNew) {
+              latestByStudent.set(key, { rec, timeMs });
+            }
+          }
+        });
+
+        const buildRosterRow = (no, kelas, nama) => {
+          const entry = latestByStudent.get(makeStudentKey(kelas, nama));
+          if (!entry) {
+            return {
+              'No': no,
+              'Kelas': kelas,
+              'Nama Peserta': nama,
+              'Status Ujian': 'Belum Ujian',
+              'ID Bukti': '-',
+              'Poin PG (Maks 15)': 0,
+              'Poin B/S (Maks 30)': 0,
+              'Nilai Objektif (0-100)': 0,
+              'Uraian No.21': 0,
+              'Uraian No.22': 0,
+              'Uraian No.23': 0,
+              'Uraian No.24': 0,
+              'Uraian No.25': 0,
+              'Total Uraian (Maks 20)': 0,
+              'Total Poin (Maks 65)': 0,
+              'Nilai Akhir (0-100)': 0,
+              'Status Koreksi Uraian': 'Belum Ujian',
+              'Predikat': '-',
+              [`Ketuntasan (KKM ${kkm})`]: 'Belum Ujian',
+              'Pelanggaran': 0,
+              'Waktu Selesai': '-'
+            };
+          }
+
+          const r = entry.rec;
+          const m = computeResultMetrics(r);
+          const uScores = r.uraianScores || {};
+          return {
+            'No': no,
+            'Kelas': kelas,
+            'Nama Peserta': nama,
+            'Status Ujian': r.isDisqualified ? 'Terdiskualifikasi' : 'Selesai',
+            'ID Bukti': r.idBukti || '-',
+            'Poin PG (Maks 15)': m.poinPG,
+            'Poin B/S (Maks 30)': m.poinBS,
+            'Nilai Objektif (0-100)': m.nilaiObjektif,
+            'Uraian No.21': Number(uScores[21] || 0),
+            'Uraian No.22': Number(uScores[22] || 0),
+            'Uraian No.23': Number(uScores[23] || 0),
+            'Uraian No.24': Number(uScores[24] || 0),
+            'Uraian No.25': Number(uScores[25] || 0),
+            'Total Uraian (Maks 20)': m.skorUraian,
+            'Total Poin (Maks 65)': m.totalPoin,
+            'Nilai Akhir (0-100)': m.nilaiAkhir,
+            'Status Koreksi Uraian': m.isGraded ? 'Sudah Dikoreksi' : 'Belum Dikoreksi',
+            'Predikat': m.predikat,
+            [`Ketuntasan (KKM ${kkm})`]: m.nilaiAkhir >= kkm ? 'Tuntas' : 'Remedial',
+            'Pelanggaran': Number(r.pelanggaran || 0),
+            'Waktu Selesai': r.waktuSelesai || '-'
+          };
+        };
+
+        // Sheet 1: Rekap Semua Peserta Resmi (93 Siswa / sesuai filter kelas)
+        const targetClasses = (mode === 'FILTERED' && filterKelas !== 'ALL')
+          ? [filterKelas]
+          : Object.keys(STUDENT_ROSTER);
+
+        const allRosterRows = [];
+        let globalNo = 1;
+        targetClasses.forEach(cls => {
+          (STUDENT_ROSTER[cls] || []).forEach(nama => {
+            allRosterRows.push(buildRosterRow(globalNo++, cls, nama));
+          });
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(allRosterRows), 'Rekap_Semua_Peserta');
+
+        // Sheet 2: Daftar LKS Terkumpul
+        const submittedFiltered = results.filter(r => filterKelas === 'ALL' || r.kelas === filterKelas);
+        if (submittedFiltered.length > 0) {
+          const submittedRows = submittedFiltered.map((r, i) => {
+            const m = computeResultMetrics(r);
+            const uScores = r.uraianScores || {};
+            return {
+              'No': i + 1,
+              'ID Bukti': r.idBukti,
+              'Nama Peserta': r.nama,
+              'Kelas': r.kelas,
+              'Poin PG (Maks 15)': m.poinPG,
+              'Poin B/S (Maks 30)': m.poinBS,
+              'Nilai Objektif (0-100)': m.nilaiObjektif,
+              'Uraian 21': Number(uScores[21] || 0),
+              'Uraian 22': Number(uScores[22] || 0),
+              'Uraian 23': Number(uScores[23] || 0),
+              'Uraian 24': Number(uScores[24] || 0),
+              'Uraian 25': Number(uScores[25] || 0),
+              'Total Uraian (Maks 20)': m.skorUraian,
+              'Total Poin (Maks 65)': m.totalPoin,
+              'Nilai Akhir (0-100)': m.nilaiAkhir,
+              'Status Koreksi Uraian': m.isGraded ? 'Sudah + Uraian' : 'Objektif Saja',
+              'Predikat': m.predikat,
+              [`Ketuntasan (KKM ${kkm})`]: m.nilaiAkhir >= kkm ? 'Tuntas' : 'Remedial',
+              'Pelanggaran': r.pelanggaran,
+              'Waktu Selesai': r.waktuSelesai
+            };
+          });
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(submittedRows), 'LKS_Terkumpul');
+        }
+
+        // Sheet 3-6: Sheet per Rombel Kelas IX
+        const sheetNameMap = {
+          "IX SA'ID BIN ZAID": "IX_SAID_BIN_ZAID",
+          "IX ABU UBAIDAH BIN JARRAH": "IX_ABU_UBAIDAH",
+          "IX BILAL BIN RABBAH": "IX_BILAL_BIN_RABBAH",
+          "IX KHALID BIN WALID": "IX_KHALID_BIN_WALID"
+        };
+        Object.keys(STUDENT_ROSTER).forEach(cls => {
+          const classRows = (STUDENT_ROSTER[cls] || []).map((nama, idx) => buildRosterRow(idx + 1, cls, nama));
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(classRows), sheetNameMap[cls] || cls.slice(0, 30));
+        });
+
+        const fileName = mode === 'FILTERED' && filterKelas !== 'ALL'
+          ? `Rekap_Nilai_SAS_BIndo_${filterKelas.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`
+          : 'Rekap_Semua_Nilai_SAS_BIndo_IX_AlIshlah.xlsx';
+        XLSX.writeFile(wb, fileName);
+        showToast('File Excel rekapan nilai seluruh peserta berhasil diunduh!', 'success');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = origHtml;
+        }
+      }
     }
 
     function exportSingleLksSiswaExcel(resultIdx) {
       if (typeof XLSX === 'undefined') {
-        showToast('Library Excel belum siap.', 'error');
+        showToast('Library Excel belum siap. Periksa koneksi internet Anda.', 'error');
         return;
       }
       const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
@@ -2631,85 +2900,163 @@
       if (!r) return;
 
       const m = computeResultMetrics(r);
-      const rows = dbSoal.map(q => {
-        const resp = (r.itemResponses || {})[q.id] || {};
-        let jwbStr = '-';
-        let kunciStr = '';
+      const kkm = getTeacherKKM();
+      const resp = r.itemResponses || {};
+      const wb = XLSX.utils.book_new();
+
+      const summaryRows = [{
+        'ID Bukti': r.idBukti,
+        'Nama Peserta': r.nama,
+        'Kelas': r.kelas,
+        'Poin PG (Maks 15)': m.poinPG,
+        'Poin B/S (Maks 30)': m.poinBS,
+        'Nilai Objektif': m.nilaiObjektif,
+        'Skor Uraian (Maks 20)': m.skorUraian,
+        'Total Poin (Maks 65)': m.totalPoin,
+        'Nilai Akhir': m.nilaiAkhir,
+        'Predikat': m.predikat,
+        [`Ketuntasan (KKM ${kkm})`]: m.nilaiAkhir >= kkm ? 'Tuntas' : 'Remedial',
+        'Pelanggaran': r.pelanggaran || 0,
+        'Waktu Selesai': r.waktuSelesai || '-'
+      }];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Ringkasan_Nilai');
+
+      const detailRows = dbSoal.map(q => {
+        const it = resp[q.id] || {};
+        let jwbSiswa = '-';
+        let kunciStr = '-';
+        let skorItem = 0;
+
         if (q.tipe === 'PG') {
-          jwbStr = resp.jawaban || 'Kosong';
+          jwbSiswa = it.jawaban ? `${it.jawaban}${it.jawabanTeks ? '. ' + it.jawabanTeks : ''}` : 'Kosong';
           kunciStr = q.kunci;
+          skorItem = Number(it.skor || 0);
         } else if (q.tipe === 'BS') {
-          jwbStr = Array.isArray(resp.jawaban) ? resp.jawaban.map(x => x || '-').join(' / ') : 'Kosong';
-          kunciStr = (q.pernyataan || []).map(p => p.kunci).join(' / ');
+          const arr = Array.isArray(it.jawaban) ? it.jawaban : [];
+          jwbSiswa = (q.pernyataan || []).map((_, i) => `${['a', 'b', 'c'][i]}:${arr[i] || '-'}`).join(', ');
+          kunciStr = (q.pernyataan || []).map((p, i) => `${['a', 'b', 'c'][i]}:${p.kunci}`).join(', ');
+          skorItem = Number(it.skor || 0);
         } else {
-          jwbStr = resp.jawabanTeks || (resp.ditulis ? 'Ditulis di kertas' : 'Kosong');
+          jwbSiswa = (it.jawabanTeks && it.jawabanTeks.trim()) ? it.jawabanTeks : (it.ditulis ? 'Ditulis di kertas LKS' : 'Kosong');
           kunciStr = q.kunci;
+          skorItem = (r.uraianScores && r.uraianScores[q.id] !== undefined) ? Number(r.uraianScores[q.id]) : Number(it.skor || 0);
         }
+
         return {
-          'No Soal': q.id,
-          'Tipe': q.tipe,
+          'No': q.id,
+          'Tipe Soal': q.tipe,
           'Pertanyaan': q.pertanyaan,
-          'Jawaban Peserta': jwbStr,
+          'Jawaban Peserta': jwbSiswa,
           'Kunci Jawaban': kunciStr,
-          'Skor Diperoleh': resp.skor ?? 0,
+          'Skor': skorItem,
           'Bobot Maks': q.bobot
         };
       });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailRows), 'Detail_LKS_25_Soal');
 
-      rows.push({
-        'No Soal': '',
-        'Tipe': 'TOTAL',
-        'Pertanyaan': `${r.nama} (${r.kelas}) — ID: ${r.idBukti}`,
-        'Jawaban Peserta': `Nilai Objektif: ${m.nilaiObjektif}`,
-        'Kunci Jawaban': `Nilai Akhir: ${m.nilaiAkhir}`,
-        'Skor Diperoleh': m.totalPoin,
-        'Bobot Maks': 65
-      });
-
-      const ws = XLSX.utils.json_to_sheet(rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'LKS_Siswa');
       const safeName = String(r.nama || 'Siswa').replace(/[^a-zA-Z0-9]/g, '_');
-      XLSX.writeFile(wb, `LKS_SAS_BIndo_IX_${safeName}.xlsx`);
+      XLSX.writeFile(wb, `LKS_${safeName}_${r.idBukti}.xlsx`);
+      showToast(`File LKS "${r.nama}" berhasil diunduh.`, 'success');
     }
 
     // =========================================================================
     // 12. REKAP KETUNTASAN PER KELAS (4 ROMBEL KELAS IX)
     // =========================================================================
+    function filterLksByClass(cls) {
+      const filterEl = document.getElementById('filter-kelas-lks');
+      if (filterEl) filterEl.value = cls;
+      switchTeacherTab('lks');
+    }
+
     function renderRekapPerKelas() {
       const container = document.getElementById('rekap-kelas-cards');
       if (!container) return;
 
       const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
       const kkm = getTeacherKKM();
-      const classes = Object.keys(STUDENT_ROSTER);
+      const totalRecs = results.length;
 
-      container.innerHTML = classes.map(cls => {
-        const totalSiswa = STUDENT_ROSTER[cls].length;
-        const classRecs = deduplicateAnalisisRecords(results.filter(r => r.kelas === cls), 'latest');
-        const sudahUjian = classRecs.length;
-        const scores = classRecs.map(r => computeResultMetrics(r).nilaiAkhir);
-        const avg = scores.length > 0 ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) : '0.0';
-        const maxVal = scores.length > 0 ? Math.max(...scores) : 0;
-        const minVal = scores.length > 0 ? Math.min(...scores) : 0;
-        const tuntasCnt = scores.filter(s => s >= kkm).length;
-        const pctTuntas = sudahUjian > 0 ? Math.round((tuntasCnt / sudahUjian) * 100) : 0;
+      const latestMap = new Map();
+      results.forEach((rec, idx) => {
+        const key = makeStudentKey(rec.kelas, rec.nama);
+        const tMs = getRecordTimestampMs(rec, idx, totalRecs);
+        if (!latestMap.has(key)) {
+          latestMap.set(key, { rec, tMs });
+        } else {
+          const prev = latestMap.get(key);
+          const prefer = (rec.uraianGraded && !prev.rec.uraianGraded) ||
+            (Boolean(rec.uraianGraded) === Boolean(prev.rec.uraianGraded) && tMs > prev.tMs);
+          if (prefer) latestMap.set(key, { rec, tMs });
+        }
+      });
+
+      container.innerHTML = Object.keys(STUDENT_ROSTER).map(cls => {
+        const roster = STUDENT_ROSTER[cls] || [];
+        const totalStudents = roster.length;
+        let submittedCount = 0;
+        let gradedCount = 0;
+        let tuntasCount = 0;
+        let sumScore = 0;
+        let maxScore = 0;
+        let minScore = null;
+
+        roster.forEach(nama => {
+          const entry = latestMap.get(makeStudentKey(cls, nama));
+          if (entry) {
+            submittedCount++;
+            const m = computeResultMetrics(entry.rec);
+            if (m.isGraded) gradedCount++;
+            if (m.nilaiAkhir >= kkm) tuntasCount++;
+            sumScore += m.nilaiAkhir;
+            if (m.nilaiAkhir > maxScore) maxScore = m.nilaiAkhir;
+            if (minScore === null || m.nilaiAkhir < minScore) minScore = m.nilaiAkhir;
+          }
+        });
+
+        const avgScore = submittedCount > 0 ? (sumScore / submittedCount).toFixed(1) : '0.0';
+        const pctSubmitted = totalStudents > 0 ? Math.round((submittedCount / totalStudents) * 100) : 0;
+        const pctTuntas = submittedCount > 0 ? Math.round((tuntasCount / submittedCount) * 100) : 0;
 
         return `
           <div class="bg-white rounded-3xl p-5 border border-slate-200 shadow-xs space-y-4">
-            <div class="flex items-center justify-between">
+            <div class="flex items-start justify-between gap-2">
               <div>
-                <h4 class="text-sm font-black text-emerald-950">${escapeLksHtml(cls)}</h4>
-                <p class="text-[11px] text-slate-500">Partisipasi: <strong>${sudahUjian}</strong> dari ${totalSiswa} siswa</p>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">Rombel Kelas IX</span>
+                <h4 class="text-base font-black text-slate-900 mt-1">${escapeLksHtml(cls)}</h4>
+                <p class="text-xs text-slate-500">Total Terdaftar: <strong>${totalStudents} Siswa</strong></p>
               </div>
-              <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">Tuntas ${pctTuntas}%</span>
+              <button type="button" data-kelas="${escapeLksHtml(cls)}" onclick="filterLksByClass(this.dataset.kelas)" class="px-3 py-1.5 rounded-xl bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-extrabold cursor-pointer">
+                Lihat LKS →
+              </button>
             </div>
 
-            <div class="grid grid-cols-4 gap-2 text-center text-xs">
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-[10px] text-slate-500">Rata-rata</div><div class="font-black text-slate-900">${avg}</div></div>
-              <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200"><div class="text-[10px] text-emerald-700">Tertinggi</div><div class="font-black text-emerald-950">${maxVal}</div></div>
-              <div class="p-2.5 rounded-xl bg-red-50 border border-red-200"><div class="text-[10px] text-red-700">Terendah</div><div class="font-black text-red-900">${minVal}</div></div>
-              <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] text-amber-800">Tuntas KKM</div><div class="font-black text-amber-950">${tuntasCnt}/${sudahUjian}</div></div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-xs font-bold">
+                <span class="text-slate-600">Progres Pengumpulan LKS</span>
+                <span class="text-emerald-800">${submittedCount} / ${totalStudents} (${pctSubmitted}%)</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full bg-emerald-600 rounded-full transition-all" style="width: ${pctSubmitted}%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 text-center pt-1">
+              <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-bold text-slate-500">Rata-rata</div>
+                <div class="text-sm font-black text-slate-900">${avgScore}</div>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+                <div class="text-[10px] font-bold text-emerald-800">Tuntas</div>
+                <div class="text-sm font-black text-emerald-950">${tuntasCount} (${pctTuntas}%)</div>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-blue-50 border border-blue-200">
+                <div class="text-[10px] font-bold text-blue-800">Tertinggi</div>
+                <div class="text-sm font-black text-blue-950">${submittedCount > 0 ? maxScore : '-'}</div>
+              </div>
+              <div class="p-2.5 rounded-2xl bg-amber-50 border border-amber-200">
+                <div class="text-[10px] font-bold text-amber-800">+ Uraian</div>
+                <div class="text-sm font-black text-amber-950">${gradedCount}/${submittedCount}</div>
+              </div>
             </div>
           </div>
         `;
@@ -2717,515 +3064,412 @@
     }
 
     // =========================================================================
-    // 13. DASBOR ANALISIS BUTIR SOAL (DENGAN PENYARINGAN DATA GANDA) & EKSPOR EXCEL
+    // 13. ANALISIS BUTIR SOAL (TINGKAT KESUKARAN, DAYA PEMBEDA & SEBARAN)
     // =========================================================================
-    function getAnalisisDuplicateMode() {
-      const el = document.getElementById('filter-duplikat-analisis');
-      return el ? el.value : 'latest';
-    }
-
-    function getRecordTimestampMs(rec, index, total) {
-      if (Number.isFinite(Number(rec.submittedAtMs))) return Number(rec.submittedAtMs);
-      if (rec.idBukti && String(rec.idBukti).startsWith('SAS-')) {
-        const parsedBase36 = parseInt(String(rec.idBukti).slice(4), 36);
-        if (!Number.isNaN(parsedBase36) && parsedBase36 > 1000000000000) return parsedBase36;
+    function getRecordTimestampMs(rec, idx = 0, totalRecs = 1) {
+      if (rec && Number.isFinite(Number(rec.submittedAtMs)) && Number(rec.submittedAtMs) > 0) {
+        return Number(rec.submittedAtMs);
       }
-      const raw = rec.submittedAt || rec.timestamp || rec.createdAt || rec.waktuSelesai;
-      if (raw) {
-        const parsed = Date.parse(raw);
+      if (rec && rec.submittedAt) {
+        const parsed = Date.parse(rec.submittedAt);
         if (!Number.isNaN(parsed)) return parsed;
       }
-      return total - index;
+      return Math.max(1, (totalRecs - idx) * 1000);
     }
 
-    function deduplicateAnalisisRecords(records, mode = getAnalisisDuplicateMode()) {
-      if (!Array.isArray(records) || records.length === 0) return [];
+    function getFilteredUniqueRecordsForAnalysis() {
+      const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
+      const filterKelas = document.getElementById('filter-kelas-analisis')?.value || 'ALL';
+      const dupRule = document.getElementById('filter-duplikat-analisis')?.value || 'latest';
+      const totalRecs = results.length;
+
+      const byClass = results
+        .map((rec, idx) => ({ rec, timeMs: getRecordTimestampMs(rec, idx, totalRecs) }))
+        .filter(({ rec }) => filterKelas === 'ALL' || rec.kelas === filterKelas);
+
       const map = new Map();
-      const total = records.length;
-
-      records.forEach((rec, idx) => {
-        const key = makeStudentKey(rec.kelas, rec.nama);
-        const timeMs = getRecordTimestampMs(rec, idx, total);
-        const score = computeResultMetrics(rec).nilaiAkhir;
-
+      byClass.forEach(item => {
+        const key = makeStudentKey(item.rec.kelas, item.rec.nama);
         if (!map.has(key)) {
-          map.set(key, { rec, timeMs, score });
+          map.set(key, item);
           return;
         }
-
-        const current = map.get(key);
-        let replace = false;
-
-        if (mode === 'latest') {
-          replace = timeMs > current.timeMs;
-        } else if (mode === 'first') {
-          replace = timeMs < current.timeMs;
-        } else if (mode === 'highest') {
-          replace = score > current.score || (score === current.score && timeMs > current.timeMs);
-        }
-
-        if (replace) {
-          map.set(key, { rec, timeMs, score });
+        const prev = map.get(key);
+        if (dupRule === 'first') {
+          if (item.timeMs < prev.timeMs) map.set(key, item);
+        } else if (dupRule === 'highest') {
+          const curScore = computeResultMetrics(item.rec).nilaiAkhir;
+          const prevScore = computeResultMetrics(prev.rec).nilaiAkhir;
+          if (curScore > prevScore || (curScore === prevScore && item.timeMs > prev.timeMs)) {
+            map.set(key, item);
+          }
+        } else {
+          if (item.timeMs > prev.timeMs) map.set(key, item);
         }
       });
 
-      return Array.from(map.values()).map(item => item.rec);
+      return Array.from(map.values()).map(v => v.rec);
     }
 
-    function computeItemAnalysis(filterKelas = 'ALL') {
-      const allResults = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
-      const filteredByClass = allResults.filter(r =>
-        (filterKelas === 'ALL' || r.kelas === filterKelas) &&
-        r.itemResponses && typeof r.itemResponses === 'object'
-      );
-      const filtered = deduplicateAnalisisRecords(filteredByClass);
+    function computeItemAnalysisData() {
+      const records = getFilteredUniqueRecordsForAnalysis();
+      const N = records.length;
 
-      const n = filtered.length;
+      const sorted = [...records].sort((a, b) => computeResultMetrics(b).totalPoin - computeResultMetrics(a).totalPoin);
+      const groupSize = N >= 2 ? Math.max(1, Math.round(N * 0.27)) : 0;
+      const upperGroup = groupSize > 0 ? sorted.slice(0, groupSize) : [];
+      const lowerGroup = groupSize > 0 ? sorted.slice(N - groupSize) : [];
 
-      const sortedByScore = [...filtered].sort((a, b) => {
-        const ma = computeResultMetrics(a);
-        const mb = computeResultMetrics(b);
-        return mb.totalPoin - ma.totalPoin;
-      });
-
-      const groupSize = n >= 10 ? Math.max(1, Math.round(n * 0.27)) : Math.floor(n / 2);
-      const upperGroup = groupSize > 0 ? sortedByScore.slice(0, groupSize) : [];
-      const lowerGroup = groupSize > 0 ? sortedByScore.slice(n - groupSize) : [];
-
-      const items = dbSoal.map((q) => {
-        const maxSkor = Number(q.bobot || (q.tipe === 'PG' ? 1 : (q.tipe === 'BS' ? 6 : 4)));
+      const items = dbSoal.map(q => {
+        const maxSkor = Number(q.bobot || 1);
         let totalSkor = 0;
-        let benarCount = 0;
-        let salahCount = 0;
-        let kosongCount = 0;
-        const opsiCounts = { A: 0, B: 0, C: 0, D: 0, Kosong: 0 };
-        let bsPernyataanBenarSum = 0;
-        let uraianDitulisCount = 0;
+        let fullCorrectCount = 0;
+        let distSummary = '';
+        let detailBreakdown = [];
 
-        filtered.forEach(r => {
-          const resp = r.itemResponses[q.id] || r.itemResponses[String(q.id)];
-          if (!resp) {
-            kosongCount++;
-            if (q.tipe === 'PG') opsiCounts.Kosong++;
-            return;
+        const getRatio = (rec) => {
+          const it = (rec.itemResponses || {})[q.id] || {};
+          let s = Number(it.skor || 0);
+          if (q.tipe === 'URAIAN' && rec.uraianScores && rec.uraianScores[q.id] !== undefined) {
+            s = Number(rec.uraianScores[q.id]);
           }
+          return maxSkor > 0 ? Math.max(0, Math.min(1, s / maxSkor)) : 0;
+        };
 
-          const s = Number(resp.skor || 0);
+        records.forEach(rec => {
+          const it = (rec.itemResponses || {})[q.id] || {};
+          let s = Number(it.skor || 0);
+          if (q.tipe === 'URAIAN' && rec.uraianScores && rec.uraianScores[q.id] !== undefined) {
+            s = Number(rec.uraianScores[q.id]);
+          }
           totalSkor += s;
-
-          if (q.tipe === 'PG') {
-            const j = (resp.jawaban || '').toUpperCase();
-            if (j === 'A' || j === 'B' || j === 'C' || j === 'D') opsiCounts[j]++;
-            else opsiCounts.Kosong++;
-
-            if (resp.benar) benarCount++;
-            else if (!j) kosongCount++;
-            else salahCount++;
-          } else if (q.tipe === 'BS') {
-            bsPernyataanBenarSum += Number(resp.benarCount || 0);
-            if (s >= maxSkor) benarCount++;
-            else salahCount++;
-          } else if (q.tipe === 'URAIAN') {
-            if (resp.ditulis) uraianDitulisCount++;
-            if (s >= maxSkor * 0.7) benarCount++;
-            else salahCount++;
-          }
+          if (s >= maxSkor) fullCorrectCount++;
         });
 
-        const avgSkor = n > 0 ? (totalSkor / n) : 0;
-        const indeksP = (n > 0 && maxSkor > 0) ? Number((avgSkor / maxSkor).toFixed(2)) : null;
-
-        let kategoriP = 'Menunggu Data';
-        if (indeksP !== null) {
-          if (indeksP > 0.70) kategoriP = 'Mudah';
-          else if (indeksP >= 0.30) kategoriP = 'Sedang';
-          else kategoriP = 'Sukar';
+        if (q.tipe === 'PG') {
+          const counts = { A: 0, B: 0, C: 0, D: 0, KOSONG: 0 };
+          records.forEach(rec => {
+            const j = ((rec.itemResponses || {})[q.id] || {}).jawaban || '';
+            if (counts[j] !== undefined) counts[j]++;
+            else counts.KOSONG++;
+          });
+          distSummary = `A:${counts.A} | B:${counts.B} | C:${counts.C} | D:${counts.D}${counts.KOSONG ? ` | Kosong:${counts.KOSONG}` : ''}`;
+          detailBreakdown = ['A', 'B', 'C', 'D', 'KOSONG'].map(k => ({
+            label: k === 'KOSONG' ? 'Tidak Dijawab' : `Opsi ${k}${k === q.kunci ? ' (Kunci)' : ''}`,
+            count: counts[k],
+            pct: N > 0 ? Math.round((counts[k] / N) * 100) : 0,
+            isKey: k === q.kunci
+          }));
+        } else if (q.tipe === 'BS') {
+          const subLetters = ['a', 'b', 'c'];
+          const subStats = (q.pernyataan || []).map((p, i) => {
+            let bCnt = 0, sCnt = 0, kCnt = 0;
+            records.forEach(rec => {
+              const arr = ((rec.itemResponses || {})[q.id] || {}).jawaban || [];
+              const val = arr[i] || '';
+              if (val === 'B') bCnt++;
+              else if (val === 'S') sCnt++;
+              else kCnt++;
+            });
+            return { sub: subLetters[i], teks: p.teks, kunci: p.kunci, bCnt, sCnt, kCnt };
+          });
+          distSummary = subStats.map(st => `${st.sub}(B:${st.bCnt}/S:${st.sCnt})`).join(' • ');
+          detailBreakdown = subStats.map(st => ({
+            label: `Pernyataan ${st.sub} [Kunci: ${st.kunci}] — Benar: ${st.bCnt}, Salah: ${st.sCnt}, Kosong: ${st.kCnt}`,
+            count: st.kunci === 'B' ? st.bCnt : st.sCnt,
+            pct: N > 0 ? Math.round(((st.kunci === 'B' ? st.bCnt : st.sCnt) / N) * 100) : 0,
+            isKey: true
+          }));
+        } else {
+          let worked = 0, empty = 0;
+          records.forEach(rec => {
+            const it = (rec.itemResponses || {})[q.id] || {};
+            const hasAns = Boolean((it.jawabanTeks && it.jawabanTeks.trim()) || it.ditulis);
+            if (hasAns) worked++;
+            else empty++;
+          });
+          distSummary = `Dikerjakan:${worked} | Kosong:${empty}`;
+          detailBreakdown = [
+            { label: 'Dikerjakan (Ketik / Kertas LKS)', count: worked, pct: N > 0 ? Math.round((worked / N) * 100) : 0, isKey: true },
+            { label: 'Belum Dikerjakan', count: empty, pct: N > 0 ? Math.round((empty / N) * 100) : 0, isKey: false }
+          ];
         }
 
-        let indeksD = null;
-        let kategoriD = 'Butuh ≥2 Peserta';
-        if (n >= 2 && groupSize > 0 && maxSkor > 0) {
-          const upperAvg = upperGroup.reduce((acc, r) => acc + Number(((r.itemResponses[q.id] || r.itemResponses[String(q.id)])?.skor) || 0), 0) / groupSize;
-          const lowerAvg = lowerGroup.reduce((acc, r) => acc + Number(((r.itemResponses[q.id] || r.itemResponses[String(q.id)])?.skor) || 0), 0) / groupSize;
-          indeksD = Number(((upperAvg - lowerAvg) / maxSkor).toFixed(2));
-
-          if (indeksD >= 0.40) kategoriD = 'Sangat Baik';
-          else if (indeksD >= 0.30) kategoriD = 'Baik';
-          else if (indeksD >= 0.20) kategoriD = 'Cukup';
-          else kategoriD = 'Kurang';
+        const pVal = N > 0 ? totalSkor / (N * maxSkor) : 0;
+        let pLabel = 'Belum ada data';
+        if (N > 0) {
+          if (pVal > 0.70) pLabel = 'Mudah';
+          else if (pVal >= 0.30) pLabel = 'Sedang';
+          else pLabel = 'Sukar';
         }
 
-        let rekomendasi = 'Menunggu Data';
-        if (indeksP !== null) {
-          if (indeksD === null) {
-            rekomendasi = (indeksP >= 0.20 && indeksP <= 0.85) ? 'Cukup Baik (Data Terbatas)' : 'Perlu Pantauan';
-          } else if (indeksD >= 0.30 && indeksP >= 0.20 && indeksP <= 0.85) {
-            rekomendasi = 'Diterima Baik';
-          } else if (indeksD >= 0.20) {
-            rekomendasi = 'Perlu Revisi';
+        let dVal = 0;
+        if (groupSize > 0) {
+          const upperAvg = upperGroup.reduce((acc, r) => acc + getRatio(r), 0) / groupSize;
+          const lowerAvg = lowerGroup.reduce((acc, r) => acc + getRatio(r), 0) / groupSize;
+          dVal = upperAvg - lowerAvg;
+        }
+
+        let dLabel = N < 2 ? 'Min. 2 Peserta' : (dVal >= 0.40 ? 'Sangat Baik' : dVal >= 0.30 ? 'Baik' : dVal >= 0.20 ? 'Cukup' : 'Rendah');
+        let rekom = 'Menunggu Data';
+        let rekomType = 'neutral';
+        if (N >= 2) {
+          if (dVal >= 0.30) {
+            rekom = 'Baik / Pertahankan';
+            rekomType = 'good';
+          } else if (dVal >= 0.20) {
+            rekom = 'Revisi Ringan';
+            rekomType = 'warn';
           } else {
-            rekomendasi = 'Perlu Diganti / Revisi';
+            rekom = 'Revisi / Ganti';
+            rekomType = 'bad';
           }
+        } else if (N === 1) {
+          rekom = 'Butuh ≥2 Peserta';
+          rekomType = 'neutral';
         }
-
-        let kunciRingkas = '';
-        if (q.tipe === 'PG') kunciRingkas = q.kunci;
-        else if (q.tipe === 'BS') kunciRingkas = (q.pernyataan || []).map(p => p.kunci).join('-');
-        else kunciRingkas = 'Rubrik Uraian';
 
         return {
-          id: q.id,
-          tipe: q.tipe,
-          pertanyaan: q.pertanyaan,
-          kunciRingkas,
+          q,
+          N,
           maxSkor,
-          n,
-          benarCount,
-          salahCount,
-          kosongCount,
-          avgSkor: Number(avgSkor.toFixed(2)),
-          opsiCounts,
-          avgBsBenar: n > 0 ? Number((bsPernyataanBenarSum / n).toFixed(1)) : 0,
-          uraianDitulisCount,
-          indeksP,
-          kategoriP,
-          indeksD,
-          kategoriD,
-          rekomendasi
+          fullCorrectCount,
+          avgScore: N > 0 ? (totalSkor / N) : 0,
+          pVal,
+          pLabel,
+          dVal,
+          dLabel,
+          rekom,
+          rekomType,
+          distSummary,
+          detailBreakdown
         };
       });
 
-      return { filtered, items };
+      return { records, N, items };
     }
 
     function renderAnalisisButirSoal() {
       const tbody = document.getElementById('analisis-soal-tbody');
       if (!tbody) return;
 
-      const filterKelas = document.getElementById('filter-kelas-analisis')?.value || 'ALL';
-      const { filtered, items } = computeItemAnalysis(filterKelas);
-      const n = filtered.length;
+      const { N, items } = computeItemAnalysisData();
 
-      document.getElementById('kpi-analisis-peserta').textContent = n;
-      const validP = items.filter(it => it.indeksP !== null);
-      const avgP = validP.length > 0
-        ? (validP.reduce((a, b) => a + b.indeksP, 0) / validP.length).toFixed(2)
-        : '0.00';
-      document.getElementById('kpi-analisis-avg-p').textContent = avgP;
-      document.getElementById('kpi-analisis-avg-p-label').textContent =
-        validP.length === 0 ? 'Belum ada data' : (Number(avgP) > 0.7 ? 'Cenderung Mudah' : (Number(avgP) >= 0.3 ? 'Ideal / Sedang' : 'Cenderung Sukar'));
+      document.getElementById('kpi-analisis-peserta').textContent = `${N} Siswa`;
+      if (N === 0) {
+        document.getElementById('kpi-analisis-avg-p').textContent = '0.00';
+        document.getElementById('kpi-analisis-avg-p-label').textContent = 'Belum ada LKS masuk';
+        document.getElementById('kpi-analisis-sebaran').textContent = '0 Mudah • 0 Sedang • 0 Sukar';
+        document.getElementById('kpi-analisis-layak').textContent = '0 Baik • 0 Revisi/Ganti';
+      } else {
+        const avgP = items.reduce((acc, it) => acc + it.pVal, 0) / items.length;
+        const mudah = items.filter(it => it.pLabel === 'Mudah').length;
+        const sedang = items.filter(it => it.pLabel === 'Sedang').length;
+        const sukar = items.filter(it => it.pLabel === 'Sukar').length;
+        const baik = items.filter(it => it.rekomType === 'good').length;
+        const revisi = items.filter(it => it.rekomType === 'warn' || it.rekomType === 'bad').length;
 
-      const cntMudah = items.filter(it => it.kategoriP === 'Mudah').length;
-      const cntSedang = items.filter(it => it.kategoriP === 'Sedang').length;
-      const cntSukar = items.filter(it => it.kategoriP === 'Sukar').length;
-      document.getElementById('kpi-analisis-sebaran').textContent = `${cntMudah} Mudah • ${cntSedang} Sedang • ${cntSukar} Sukar`;
-
-      const cntBaik = items.filter(it => it.rekomendasi.includes('Baik')).length;
-      const cntRevisi = items.filter(it => it.rekomendasi.includes('Revisi') || it.rekomendasi.includes('Pantauan')).length;
-      document.getElementById('kpi-analisis-layak').textContent = `${cntBaik} Baik • ${cntRevisi} Revisi/Ganti`;
-
-      if (n === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="p-8 text-center text-slate-400">Belum ada data jawaban peserta yang tersimpan untuk dianalisis. Analisis akan terisi otomatis segera setelah peserta menyelesaikan ujian.</td></tr>';
-        return;
+        document.getElementById('kpi-analisis-avg-p').textContent = avgP.toFixed(2);
+        document.getElementById('kpi-analisis-avg-p-label').textContent = avgP > 0.7 ? 'Kategori Mudah' : avgP >= 0.3 ? 'Kategori Proporsional (Sedang)' : 'Kategori Sukar';
+        document.getElementById('kpi-analisis-sebaran').textContent = `${mudah} Mudah • ${sedang} Sedang • ${sukar} Sukar`;
+        document.getElementById('kpi-analisis-layak').textContent = N >= 2 ? `${baik} Baik • ${revisi} Revisi/Ganti` : 'Menunggu minimal 2 peserta';
       }
 
       tbody.innerHTML = items.map(it => {
-        let distHTML = '';
-        if (it.tipe === 'PG') {
-          distHTML = `<div class="flex flex-wrap gap-1">
-            ${['A', 'B', 'C', 'D'].map(opt => {
-              const isKey = opt === it.kunciRingkas;
-              return `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${isKey ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'}">${opt}: ${it.opsiCounts[opt]}</span>`;
-            }).join('')}
-            ${it.opsiCounts.Kosong > 0 ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-50 text-red-600">Kosong: ${it.opsiCounts.Kosong}</span>` : ''}
-          </div>`;
-        } else if (it.tipe === 'BS') {
-          distHTML = `<span class="text-[11px] text-slate-700">Rata² <strong>${it.avgBsBenar}/3</strong> pernyataan benar</span>`;
-        } else {
-          distHTML = `<span class="text-[11px] text-slate-700">Dikerjakan: <strong>${it.uraianDitulisCount}/${it.n}</strong> siswa</span>`;
-        }
+        const q = it.q;
+        const kunciText = q.tipe === 'PG'
+          ? `Kunci: ${q.kunci}`
+          : q.tipe === 'BS'
+            ? `Kunci: ${(q.pernyataan || []).map((p, i) => `${['a', 'b', 'c'][i]}=${p.kunci}`).join(', ')}`
+            : 'Rubrik Skor 0–4';
 
-        const pBadgeClass = it.kategoriP === 'Sedang'
+        const pBadge = it.pLabel === 'Sedang'
           ? 'bg-emerald-100 text-emerald-800'
-          : (it.kategoriP === 'Mudah' ? 'bg-blue-100 text-blue-800' : 'bg-red-100 text-red-800');
+          : it.pLabel === 'Mudah'
+            ? 'bg-blue-100 text-blue-800'
+            : it.pLabel === 'Sukar'
+              ? 'bg-amber-100 text-amber-900'
+              : 'bg-slate-100 text-slate-500';
 
-        const dBadgeClass = it.kategoriD === 'Sangat Baik' || it.kategoriD === 'Baik'
+        const rBadge = it.rekomType === 'good'
           ? 'bg-emerald-100 text-emerald-800'
-          : (it.kategoriD === 'Cukup' ? 'bg-amber-100 text-amber-800' : 'bg-red-100 text-red-800');
-
-        const rekClass = it.rekomendasi.includes('Baik')
-          ? 'bg-emerald-600 text-white'
-          : (it.rekomendasi.includes('Diganti') ? 'bg-red-600 text-white' : 'bg-amber-400 text-amber-950');
+          : it.rekomType === 'warn'
+            ? 'bg-amber-100 text-amber-900'
+            : it.rekomType === 'bad'
+              ? 'bg-red-100 text-red-800'
+              : 'bg-slate-100 text-slate-500';
 
         return `
           <tr class="hover:bg-slate-50">
             <td class="p-3">
-              <span class="font-extrabold text-slate-900">No. ${it.id}</span>
-              <span class="block text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 w-fit mt-0.5">${it.tipe}</span>
+              <div class="font-black text-slate-900">No. ${q.id}</div>
+              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">${q.tipe}</span>
             </td>
             <td class="p-3 max-w-xs">
-              <p class="text-slate-800 font-medium line-clamp-2" title="${escapeLksHtml(it.pertanyaan)}">${escapeLksHtml(it.pertanyaan)}</p>
-              <span class="text-[10px] font-bold text-emerald-800">Kunci: ${escapeLksHtml(it.kunciRingkas)} (Maks ${it.maxSkor} Poin)</span>
+              <div class="text-slate-800 font-medium line-clamp-2">${escapeLksHtml(q.pertanyaan)}</div>
+              <div class="text-[10px] font-extrabold text-emerald-800 mt-0.5">${escapeLksHtml(kunciText)}</div>
             </td>
-            <td class="p-3">${distHTML}</td>
+            <td class="p-3 text-[11px] font-semibold text-slate-700">${escapeLksHtml(it.distSummary)}</td>
             <td class="p-3 text-center">
-              ${it.tipe === 'PG'
-                ? `<strong class="text-emerald-700">${it.benarCount}</strong> / <span class="text-red-600">${it.n - it.benarCount}</span><span class="block text-[10px] text-slate-400">Benar / Salah</span>`
-                : `<strong class="text-slate-900">${it.avgSkor}</strong> / ${it.maxSkor}<span class="block text-[10px] text-slate-400">Rata-rata Poin</span>`
-              }
+              <div class="font-extrabold text-slate-900">${it.avgScore.toFixed(1)} / ${it.maxSkor}</div>
+              <div class="text-[10px] text-slate-500">${it.fullCorrectCount}/${it.N} sempurna</div>
             </td>
             <td class="p-3 text-center">
-              <span class="font-extrabold text-slate-900">${it.indeksP !== null ? it.indeksP.toFixed(2) : '-'}</span>
-              <span class="block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${pBadgeClass}">${it.kategoriP}</span>
+              <div class="font-black text-slate-900">${it.pVal.toFixed(2)}</div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${pBadge}">${it.pLabel}</span>
             </td>
             <td class="p-3 text-center">
-              <span class="font-extrabold text-slate-900">${it.indeksD !== null ? it.indeksD.toFixed(2) : '-'}</span>
-              <span class="block mt-0.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${it.indeksD !== null ? dBadgeClass : 'bg-slate-100 text-slate-500'}">${it.kategoriD}</span>
+              <div class="font-black text-slate-900">${it.N >= 2 ? it.dVal.toFixed(2) : '-'}</div>
+              <div class="text-[10px] text-slate-500">${it.dLabel}</div>
             </td>
             <td class="p-3 text-center">
-              <span class="inline-block px-2.5 py-1 rounded-xl text-[10px] font-extrabold ${rekClass}">${it.rekomendasi}</span>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-extrabold ${rBadge}">${it.rekom}</span>
             </td>
             <td class="p-3 text-center">
-              <button type="button" onclick="openDetailNomorAnalisis(${it.id})" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 text-[10px] font-extrabold cursor-pointer">🔍 Detail</button>
+              <button type="button" onclick="openAnalisisNomorDetail(${q.id})" class="px-2.5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-[11px] font-bold cursor-pointer">
+                🔍 Detail
+              </button>
             </td>
-          </tr>`;
+          </tr>
+        `;
       }).join('');
     }
 
-    function openDetailNomorAnalisis(no) {
-      activeAnalisisNumber = Number(no) || 1;
+    function openAnalisisNomorDetail(qId) {
+      activeAnalisisNumber = qId;
       switchAnalisisSubtab('pernomor');
     }
 
     function renderAnalisisPerNomor() {
-      const filterKelas = document.getElementById('filter-kelas-analisis')?.value || 'ALL';
-      const { filtered, items } = computeItemAnalysis(filterKelas);
       const grid = document.getElementById('pernomor-grid');
       const card = document.getElementById('pernomor-detail-card');
       if (!grid || !card) return;
 
+      const { items } = computeItemAnalysisData();
+
       grid.innerHTML = items.map(it => {
-        const isSel = Number(it.id) === Number(activeAnalisisNumber);
-        const baseColor = isSel
-          ? 'bg-emerald-800 text-white ring-2 ring-amber-400 shadow'
-          : (it.tipe === 'PG' ? 'bg-emerald-50 text-emerald-900 border-emerald-200 hover:bg-emerald-100'
-            : (it.tipe === 'BS' ? 'bg-blue-50 text-blue-900 border-blue-200 hover:bg-blue-100'
-              : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'));
-        return `<button type="button" onclick="activeAnalisisNumber=${it.id};renderAnalisisPerNomor();" class="py-2 px-1 rounded-xl border text-xs font-extrabold transition cursor-pointer ${baseColor}">No. ${it.id}</button>`;
+        const active = it.q.id === activeAnalisisNumber;
+        const cls = active
+          ? 'bg-emerald-900 text-amber-300 border-emerald-950 ring-2 ring-amber-400'
+          : 'bg-slate-50 hover:bg-emerald-50 text-slate-800 border-slate-200';
+        return `<button type="button" onclick="activeAnalisisNumber=${it.q.id}; renderAnalisisPerNomor();" class="py-2 rounded-xl border text-xs font-black transition cursor-pointer ${cls}">${it.q.id}</button>`;
       }).join('');
 
-      const item = items.find(x => Number(x.id) === Number(activeAnalisisNumber)) || items[0];
-      if (!item) {
-        card.innerHTML = '<p class="text-xs text-slate-500">Data soal tidak ditemukan.</p>';
-        return;
-      }
-
-      const qObj = dbSoal.find(q => Number(q.id) === Number(item.id)) || {};
-      const tipeLabel = item.tipe === 'PG' ? 'Pilihan Ganda' : (item.tipe === 'BS' ? 'PG Kompleks Benar/Salah' : 'Uraian');
-      const pStr = item.indeksP !== null ? item.indeksP.toFixed(2) : '-';
-      const dStr = item.indeksD !== null ? item.indeksD.toFixed(2) : '-';
-
-      let distVisualHtml = '';
-      if (item.tipe === 'PG') {
-        const total = Math.max(1, item.n);
-        distVisualHtml = ['A', 'B', 'C', 'D', 'Kosong'].map(opt => {
-          const cnt = item.opsiCounts[opt] || 0;
-          const pct = item.n > 0 ? Math.round((cnt / total) * 100) : 0;
-          const isKey = opt === item.kunciRingkas;
-          return `
-            <div class="space-y-1">
-              <div class="flex justify-between text-[11px] font-bold">
-                <span class="${isKey ? 'text-emerald-800' : 'text-slate-600'}">${opt === 'Kosong' ? 'Tidak Menjawab' : 'Opsi ' + opt}${isKey ? ' (Kunci ✓)' : ''}</span>
-                <span>${cnt} siswa (${pct}%)</span>
-              </div>
-              <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                <div class="h-full ${isKey ? 'bg-emerald-600' : (opt === 'Kosong' ? 'bg-red-400' : 'bg-slate-400')}" style="width:${pct}%"></div>
-              </div>
-            </div>`;
-        }).join('');
-      } else if (item.tipe === 'BS') {
-        distVisualHtml = `
-          <p class="text-slate-700">Rata-rata pernyataan dijawab benar: <strong class="text-emerald-800">${item.avgBsBenar} dari 3 pernyataan</strong></p>
-          <p class="text-slate-700">Rata-rata perolehan skor: <strong class="text-blue-800">${item.avgSkor} / ${item.maxSkor} poin</strong></p>`;
-      } else {
-        distVisualHtml = `
-          <p class="text-slate-700">Peserta yang mengerjakan uraian: <strong class="text-amber-800">${item.uraianDitulisCount} / ${item.n} siswa</strong></p>
-          <p class="text-slate-700">Rata-rata skor uraian terkoreksi: <strong class="text-emerald-800">${item.avgSkor} / ${item.maxSkor} poin</strong></p>`;
-      }
-
-      const studentRows = filtered.map(r => {
-        const resp = (r.itemResponses || {})[item.id] || (r.itemResponses || {})[String(item.id)];
-        let ansLabel = 'Kosong';
-        let statusBadge = '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">Kosong</span>';
-        if (item.tipe === 'PG') {
-          ansLabel = resp?.jawaban || 'Kosong';
-          if (resp && resp.benar) statusBadge = '<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Benar (+1)</span>';
-          else if (resp?.jawaban) statusBadge = '<span class="px-2 py-0.5 rounded bg-red-100 text-red-700 font-bold">Salah (0)</span>';
-        } else if (item.tipe === 'BS') {
-          ansLabel = Array.isArray(resp?.jawaban) ? resp.jawaban.map(x => x || '-').join(' / ') : 'Kosong';
-          const sc = Number(resp?.skor || 0);
-          statusBadge = `<span class="px-2 py-0.5 rounded ${sc >= item.maxSkor ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'} font-bold">${sc}/${item.maxSkor} Poin</span>`;
-        } else {
-          const uScore = (r.uraianScores && r.uraianScores[item.id] !== undefined) ? Number(r.uraianScores[item.id]) : (resp ? Number(resp.skor || 0) : 0);
-          ansLabel = resp?.jawabanTeks ? escapeLksHtml(resp.jawabanTeks.slice(0, 80)) : (resp?.ditulis ? 'Ditulis di Kertas' : 'Belum dikerjakan');
-          statusBadge = r.uraianGraded
-            ? `<span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Skor ${uScore}/${item.maxSkor}</span>`
-            : '<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">Menunggu Koreksi</span>';
-        }
-        return `<tr class="hover:bg-slate-50"><td class="p-2.5 font-bold text-slate-800">${escapeLksHtml(r.nama)}</td><td class="p-2.5 text-slate-600">${escapeLksHtml(r.kelas)}</td><td class="p-2.5 font-mono text-slate-700">${ansLabel}</td><td class="p-2.5 text-center">${statusBadge}</td></tr>`;
-      }).join('');
+      const item = items.find(it => it.q.id === activeAnalisisNumber) || items[0];
+      if (!item) return;
+      const q = item.q;
 
       card.innerHTML = `
-        <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-4">
-          <div class="flex-1 min-w-[240px]">
-            <span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 text-[11px] font-extrabold">Nomor ${item.id} • ${tipeLabel} (Maks ${item.maxSkor} Poin)</span>
-            <h4 class="text-sm sm:text-base font-extrabold text-slate-900 mt-2">${escapeLksHtml(qObj.pertanyaan || item.pertanyaan)}</h4>
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200">
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-1 rounded-xl bg-emerald-900 text-white text-xs font-black">Analisis Butir Soal No. ${q.id}</span>
+            <span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">Tipe: ${q.tipe} (Maks ${q.bobot} Poin)</span>
           </div>
-          <div class="flex flex-wrap gap-2 text-center">
-            <div class="px-3 py-2 rounded-xl bg-blue-50 border border-blue-200"><div class="text-[10px] font-bold text-blue-700">Indeks P</div><div class="text-sm font-black text-blue-950">${pStr} (${item.kategoriP})</div></div>
-            <div class="px-3 py-2 rounded-xl bg-purple-50 border border-purple-200"><div class="text-[10px] font-bold text-purple-700">Daya Pembeda D</div><div class="text-sm font-black text-purple-950">${dStr} (${item.kategoriD})</div></div>
-            <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-200"><div class="text-[10px] font-bold text-amber-700">Rekomendasi</div><div class="text-sm font-black text-amber-950">${item.rekomendasi}</div></div>
+          <div class="text-xs font-extrabold text-emerald-800">
+            Kesukaran (P): ${item.pVal.toFixed(2)} (${item.pLabel}) • Daya Pembeda (D): ${item.N >= 2 ? item.dVal.toFixed(2) : '-'}
           </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2">
-            <p class="font-extrabold text-slate-800">🔑 Kunci Jawaban &amp; Pembahasan</p>
-            <p class="font-bold text-emerald-800">Kunci: ${escapeLksHtml(item.kunciRingkas)}</p>
-            <p class="text-slate-600 leading-relaxed">${escapeLksHtml(qObj.pembahasan || qObj.rubrik || '-')}</p>
-          </div>
-          <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
-            <p class="font-extrabold text-slate-800">📊 Distribusi Jawaban Peserta (${item.n} Peserta)</p>
-            ${distVisualHtml}
+
+        ${q.stimulus ? `<div class="p-3.5 rounded-2xl bg-slate-50 border-l-4 border-emerald-700 text-xs text-slate-700 whitespace-pre-line">${escapeLksHtml(q.stimulus)}</div>` : ''}
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-black text-slate-500 uppercase">Pertanyaan:</div>
+          <div class="text-sm font-bold text-slate-900">${escapeLksHtml(q.pertanyaan)}</div>
+        </div>
+
+        <div class="space-y-2.5">
+          <div class="text-xs font-black text-slate-500 uppercase">Distribusi Jawaban Peserta (${item.N} Siswa Unik):</div>
+          <div class="space-y-2">
+            ${item.detailBreakdown.map(b => `
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs font-bold">
+                  <span class="${b.isKey ? 'text-emerald-800' : 'text-slate-700'}">${escapeLksHtml(b.label)}</span>
+                  <span>${b.count} siswa (${b.pct}%)</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full ${b.isKey ? 'bg-emerald-600' : 'bg-slate-400'}" style="width: ${b.pct}%"></div>
+                </div>
+              </div>
+            `).join('')}
           </div>
         </div>
-        <div class="space-y-2">
-          <h5 class="text-xs font-extrabold text-slate-800">Daftar Jawaban Peserta pada Soal Nomor ${item.id}</h5>
-          <div class="overflow-x-auto border border-slate-200 rounded-2xl max-h-72 overflow-y-auto">
-            <table class="w-full text-xs text-left">
-              <thead class="bg-slate-800 text-white sticky top-0">
-                <tr><th class="p-2.5">Nama Siswa</th><th class="p-2.5">Kelas</th><th class="p-2.5">Jawaban Peserta</th><th class="p-2.5 text-center">Status / Skor</th></tr>
-              </thead>
-              <tbody class="divide-y divide-slate-200">${studentRows || '<tr><td colspan="4" class="p-4 text-center text-slate-400">Belum ada data jawaban peserta untuk filter kelas ini.</td></tr>'}</tbody>
-            </table>
-          </div>
-        </div>`;
+
+        <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
+          <div class="font-extrabold text-emerald-950">Kunci &amp; Pembahasan / Rubrik:</div>
+          <div class="text-emerald-900 leading-relaxed">${escapeLksHtml(q.pembahasan || q.rubrik || q.kunci)}</div>
+        </div>
+      `;
     }
 
-    function exportAnalisisButirSoalExcel(btnElement) {
-      if (typeof XLSX === 'undefined') return;
-      const filterKelas = document.getElementById('filter-kelas-analisis')?.value || 'ALL';
-      const { filtered, items } = computeItemAnalysis(filterKelas);
-
-      if (filtered.length === 0) {
-        showToast('Belum ada data peserta untuk diekspor.', 'warning');
+    function exportAnalisisButirSoalExcel(btnEl = null) {
+      if (typeof XLSX === 'undefined') {
+        showToast('Library Excel belum siap. Periksa koneksi internet Anda.', 'error');
         return;
       }
-
-      const wb = XLSX.utils.book_new();
-
-      const sheet1Data = items.map(it => ({
-        'No Soal': it.id,
-        'Tipe Soal': it.tipe,
-        'Pertanyaan': it.pertanyaan,
-        'Kunci Jawaban': it.kunciRingkas,
-        'Bobot Maks': it.maxSkor,
-        'Jumlah Peserta': it.n,
-        'Jumlah Benar (PG) / Tuntas': it.benarCount,
-        'Rata-rata Skor': it.avgSkor,
-        'Pemilih A': it.tipe === 'PG' ? it.opsiCounts.A : '-',
-        'Pemilih B': it.tipe === 'PG' ? it.opsiCounts.B : '-',
-        'Pemilih C': it.tipe === 'PG' ? it.opsiCounts.C : '-',
-        'Pemilih D': it.tipe === 'PG' ? it.opsiCounts.D : '-',
-        'Kosong': it.tipe === 'PG' ? it.opsiCounts.Kosong : '-',
-        'Tingkat Kesukaran (P)': it.indeksP !== null ? it.indeksP : '-',
-        'Kategori Kesukaran': it.kategoriP,
-        'Daya Pembeda (D)': it.indeksD !== null ? it.indeksD : '-',
-        'Kategori Daya Pembeda': it.kategoriD,
-        'Rekomendasi Kualitas': it.rekomendasi
-      }));
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1Data), 'Analisis_Butir_Soal');
-
-      const sheet2Data = filtered.map((r, idx) => {
-        const m = computeResultMetrics(r);
-        const row = { 'No': idx + 1, 'Nama Siswa': r.nama, 'Kelas': r.kelas };
-        dbSoal.forEach(q => {
-          const resp = (r.itemResponses || {})[q.id] || (r.itemResponses || {})[String(q.id)];
-          row[`S${q.id} (${q.tipe})`] = resp ? Number(resp.skor || 0) : 0;
-        });
-        row['Total Poin Objektif'] = m.poinObj;
-        row['Skor Uraian'] = m.skorUraian;
-        row['Total Poin'] = m.totalPoin;
-        row['Nilai Akhir'] = m.nilaiAkhir;
-        row['Predikat'] = m.predikat;
-        return row;
-      });
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2Data), 'Matriks_Skor_Siswa');
-
-      const sheet3Data = filtered.map((r, idx) => {
-        const row = { 'No': idx + 1, 'Nama Siswa': r.nama, 'Kelas': r.kelas };
-        dbSoal.forEach(q => {
-          const resp = (r.itemResponses || {})[q.id] || (r.itemResponses || {})[String(q.id)];
-          if (!resp) row[`No_${q.id}`] = '-';
-          else if (q.tipe === 'PG') row[`No_${q.id}`] = resp.jawaban || 'Kosong';
-          else if (q.tipe === 'BS') row[`No_${q.id}`] = Array.isArray(resp.jawaban) ? resp.jawaban.map(v => v || '-').join('-') : '-';
-          else row[`No_${q.id}`] = resp.ditulis ? `Dikerjakan (${resp.skor || 0}/${q.bobot})` : `Kosong (${resp.skor || 0}/${q.bobot})`;
-        });
-        return row;
-      });
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet3Data), 'Matriks_Jawaban_Siswa');
-
-      const suffix = filterKelas === 'ALL' ? 'Semua_Kelas' : filterKelas.replace(/[^a-zA-Z0-9]/g, '_');
-      XLSX.writeFile(wb, `Analisis_Butir_Soal_SAS_BIndo_IX_${suffix}.xlsx`);
-      showToast('File Excel Analisis Butir Soal berhasil diunduh.', 'success');
-    }
-
-    function exportResultsExcel() {
-      const results = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
-      const filterKelas = document.getElementById('filter-kelas-lks')?.value || 'ALL';
-      const filtered = results.filter(r => filterKelas === 'ALL' || r.kelas === filterKelas);
-      const kkm = getTeacherKKM();
-
-      if (filtered.length === 0) {
-        showToast('Data hasil LKS masih kosong.', 'warning');
-        return;
+      const origHtml = btnEl ? btnEl.innerHTML : '';
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.innerHTML = '⏳ Menyiapkan...';
       }
-      if (typeof XLSX === 'undefined') return;
 
-      const exportData = filtered.map((r, i) => {
-        const m = computeResultMetrics(r);
-        return {
-          'No': i + 1,
-          'ID Bukti': r.idBukti,
-          'Nama Siswa': r.nama,
-          'Kelas': r.kelas,
-          'Poin PG (Maks 15)': r.skorPG ?? 0,
-          'Poin Benar/Salah (Maks 30)': r.skorBS ?? 0,
-          'Nilai Objektif (0-100)': m.nilaiObjektif,
-          'Skor Uraian (Maks 20)': m.skorUraian,
-          'Total Poin (Maks 65)': m.totalPoin,
-          'Nilai Akhir (0-100)': m.nilaiAkhir,
-          'Status Koreksi Uraian': m.isGraded ? 'Sudah + Uraian' : 'Objektif Saja',
-          'Predikat': m.predikat,
-          [`Ketuntasan (KKM ${kkm})`]: m.nilaiAkhir >= kkm ? 'Tuntas' : 'Remedial',
-          'Pelanggaran': r.pelanggaran,
-          'Waktu Selesai': r.waktuSelesai
-        };
-      });
+      try {
+        const { records, N, items } = computeItemAnalysisData();
+        const wb = XLSX.utils.book_new();
 
-      const ws = XLSX.utils.json_to_sheet(exportData);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Rekap_Nilai_SAS_IX');
-      XLSX.writeFile(wb, 'Rekap_Nilai_SAS_BIndo_IX_AlIshlah.xlsx');
-      showToast('Rekap Nilai Kelas IX berhasil diunduh.', 'success');
+        const sheet1 = items.map(it => ({
+          'No Soal': it.q.id,
+          'Tipe': it.q.tipe,
+          'Bobot Maks': it.maxSkor,
+          'Pertanyaan': it.q.pertanyaan,
+          'Jumlah Peserta': N,
+          'Rata-rata Skor': Number(it.avgScore.toFixed(2)),
+          'Skor Sempurna (Siswa)': it.fullCorrectCount,
+          'Tingkat Kesukaran (P)': Number(it.pVal.toFixed(2)),
+          'Kategori Kesukaran': it.pLabel,
+          'Daya Pembeda (D)': N >= 2 ? Number(it.dVal.toFixed(2)) : 0,
+          'Kategori Daya Pembeda': it.dLabel,
+          'Rekomendasi': it.rekom,
+          'Sebaran Jawaban': it.distSummary
+        }));
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1), 'Ringkasan_25_Soal');
+
+        const sheet2 = records.map((r, idx) => {
+          const m = computeResultMetrics(r);
+          const row = {
+            'No': idx + 1,
+            'Nama Peserta': r.nama,
+            'Kelas': r.kelas,
+            'Total Poin': m.totalPoin,
+            'Nilai Akhir': m.nilaiAkhir
+          };
+          dbSoal.forEach(q => {
+            const it = (r.itemResponses || {})[q.id] || {};
+            let s = Number(it.skor || 0);
+            if (q.tipe === 'URAIAN' && r.uraianScores && r.uraianScores[q.id] !== undefined) {
+              s = Number(r.uraianScores[q.id]);
+            }
+            row[`S${q.id}`] = s;
+          });
+          return row;
+        });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2), 'Matriks_Skor_Siswa');
+
+        XLSX.writeFile(wb, 'Analisis_Butir_Soal_SAS_BIndo_IX.xlsx');
+        showToast('File Excel Analisis Butir Soal berhasil diunduh!', 'success');
+      } finally {
+        if (btnEl) {
+          btnEl.disabled = false;
+          btnEl.innerHTML = origHtml;
+        }
+      }
     }
 
     // =========================================================================
-    // 14. MASTER LKS: PRATINJAU & MODE CETAK / PDF
+    // 14. PRATINJAU & CETAK MASTER LKS (SISWA / GURU + KUNCI)
     // =========================================================================
     function openLksPrintModal() {
       const modal = document.getElementById('modal-lks-print');
-      if (!modal) return;
-      modal.classList.remove('hidden');
+      if (modal) modal.classList.remove('hidden');
       renderLksPreview();
     }
 
@@ -3235,151 +3479,96 @@
     }
 
     function renderLksPreview() {
-      const container = document.getElementById('print-area-lks');
-      if (!container) return;
-      const includeKey = Boolean(document.getElementById('toggle-lks-key')?.checked);
-      container.innerHTML = buildLksHtmlBody(includeKey);
-    }
-
-    function buildLksHtmlBody(includeKey) {
-      const kkm = getTeacherKKM();
-      const pgList = dbSoal.filter(q => q.tipe === 'PG');
-      const bsList = dbSoal.filter(q => q.tipe === 'BS');
-      const urList = dbSoal.filter(q => q.tipe === 'URAIAN');
+      const area = document.getElementById('print-area-lks');
+      if (!area) return;
+      const showKey = Boolean(document.getElementById('toggle-lks-key')?.checked);
       const subLetters = ['a', 'b', 'c'];
 
-      let html = `
-        <div class="lks-sheet bg-white p-6 sm:p-8 rounded-2xl border border-slate-200 shadow-xs space-y-6">
-          <div class="border-b-2 border-emerald-900 pb-4 text-center space-y-2">
+      const itemsHtml = dbSoal.map(q => {
+        let bodyHtml = '';
+        if (q.tipe === 'PG') {
+          bodyHtml = `<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2 pl-4">
+            ${(q.opsi || []).map(o => `
+              <div class="${showKey && o.key === q.kunci ? 'font-extrabold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded' : ''}">
+                ${o.key}. ${escapeLksHtml(o.text)} ${showKey && o.key === q.kunci ? '✓' : ''}
+              </div>
+            `).join('')}
+          </div>`;
+        } else if (q.tipe === 'BS') {
+          bodyHtml = `<table class="w-full border-collapse border border-slate-400 text-xs mt-2">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 p-1.5 text-left">Pernyataan</th>
+                <th class="border border-slate-400 p-1.5 text-center w-16">Benar</th>
+                <th class="border border-slate-400 p-1.5 text-center w-16">Salah</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${(q.pernyataan || []).map((p, i) => `
+                <tr>
+                  <td class="border border-slate-400 p-1.5">${subLetters[i]}. ${escapeLksHtml(p.teks)}</td>
+                  <td class="border border-slate-400 p-1.5 text-center font-bold">${showKey && p.kunci === 'B' ? '✓' : ''}</td>
+                  <td class="border border-slate-400 p-1.5 text-center font-bold">${showKey && p.kunci === 'S' ? '✓' : ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>`;
+        } else {
+          bodyHtml = `
+            <div class="mt-2 border border-dashed border-slate-400 rounded-lg p-3 min-h-[68px] text-[11px] text-slate-400">
+              Jawaban Uraian:
+            </div>
+            ${showKey ? `<div class="mt-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-300 text-[11px] text-emerald-950"><strong>Kunci &amp; Rubrik:</strong> ${escapeLksHtml(q.kunci)} (${escapeLksHtml(q.rubrik || '')})</div>` : ''}
+          `;
+        }
+
+        return `
+          <div class="lks-item py-3 border-b border-slate-200 text-xs space-y-1.5">
+            ${q.stimulus ? `<div class="p-2.5 bg-slate-50 border-l-2 border-slate-500 text-slate-700 whitespace-pre-line">${escapeLksHtml(q.stimulus)}</div>` : ''}
+            <div class="font-bold text-slate-900">${q.id}. ${escapeLksHtml(q.pertanyaan)} <span class="text-[10px] font-normal text-slate-500">[Bobot: ${q.bobot}]</span></div>
+            ${bodyHtml}
+          </div>
+        `;
+      }).join('');
+
+      area.innerHTML = `
+        <div class="bg-white max-w-3xl mx-auto p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-300 text-slate-900 space-y-4">
+          <div class="flex flex-col items-center text-center border-b-2 border-slate-900 pb-4 gap-2">
             <div class="flex items-center justify-center gap-4">
               <img src="logo-madrasah.png" alt="Logo Madrasah" class="h-12 w-auto object-contain" onerror="if(!this.dataset.t){this.dataset.t='1';this.src='logo-madrasah_2.png';}else{this.style.display='none';}" />
               <img src="logo-jsit.png" alt="Logo JSIT" class="h-12 w-auto object-contain" onerror="if(!this.dataset.t){this.dataset.t='1';this.src='logo-jsit_2.png';}else{this.style.display='none';}" />
             </div>
-            <h1 class="text-base sm:text-lg font-extrabold text-emerald-950 uppercase tracking-wide">
-              LEMBAR KERJA SISWA (LKS) — ASESMEN SUMATIF AKHIR SEMESTER
-            </h1>
-            <p class="text-xs sm:text-sm font-bold text-amber-700">
-              MTs TERPADU AL ISHLAH GORONTALO • BAHASA INDONESIA KELAS IX • KKM: ${kkm}
-            </p>
-            ${includeKey ? '<p class="inline-block mt-1 px-3 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-extrabold">VERSI GURU (DENGAN KUNCI JAWABAN &amp; RUBRIK)</p>' : ''}
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-            <div class="space-y-1.5">
-              <div><span class="font-bold">Nama Lengkap:</span> ____________________________________</div>
-              <div><span class="font-bold">Kelas / Rombel:</span> ___________________________________</div>
-            </div>
-            <div class="space-y-1.5">
-              <div><span class="font-bold">Guru Pengampu:</span> Yulin Kamumu, S.Pd.</div>
-              <div><span class="font-bold">Nilai / Paraf Guru:</span> _______________ (KKM: ${kkm})</div>
+            <div>
+              <div class="text-sm sm:text-base font-black uppercase">MTs TERPADU AL ISHLAH GORONTALO</div>
+              <div class="text-xs font-bold">LEMBAR KERJA SISWA (LKS) — ASESMEN SUMATIF AKHIR SEMESTER (SAS)</div>
+              <div class="text-[11px] text-slate-600">Mata Pelajaran: Bahasa Indonesia • Kelas: IX • Waktu: 120 Menit • Guru: Yulin Kamumu, S.Pd.</div>
             </div>
           </div>
+
+          <div class="grid grid-cols-2 gap-3 p-3 rounded-xl border border-slate-400 text-xs">
+            <div>Nama Peserta: ___________________________</div>
+            <div>Kelas / Rombel: _________________________</div>
+          </div>
+
+          <div>${itemsHtml}</div>
+        </div>
       `;
-
-      html += `
-        <div class="space-y-4">
-          <div class="px-3 py-2 rounded-lg bg-emerald-900 text-white text-xs sm:text-sm font-extrabold">
-            BAGIAN I: PILIHAN GANDA (NO. 1 – ${pgList.length}) • Pilihlah satu jawaban yang paling tepat (A, B, C, atau D)!
-          </div>
-      `;
-      pgList.forEach(q => {
-        const stim = q.stimulus
-          ? `<div class="mb-2 p-3 rounded-lg bg-slate-50 border-l-4 border-emerald-700 text-xs whitespace-pre-line leading-relaxed">${q.stimulusLabel ? '<div class="font-bold text-emerald-900 mb-1">' + escapeLksHtml(q.stimulusLabel) + '</div>' : ''}${escapeLksHtml(q.stimulus)}</div>`
-          : '';
-        const opsiHtml = (q.opsi || []).map(o => `
-          <div class="flex items-start gap-2 text-xs">
-            <span class="font-bold min-w-[20px]">${escapeLksHtml(o.key)}.</span>
-            <span>${escapeLksHtml(o.text)}</span>
-          </div>
-        `).join('');
-        const keyHtml = includeKey
-          ? `<div class="mt-2 p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950"><strong>Kunci: ${escapeLksHtml(q.kunci)}</strong> (Bobot: ${q.bobot || 1} poin)${q.pembahasan ? ' — ' + escapeLksHtml(q.pembahasan) : ''}</div>`
-          : '';
-
-        html += `
-          <div class="lks-item pb-3 border-b border-slate-200">
-            ${stim}
-            <div class="text-xs sm:text-sm font-bold text-slate-900 mb-2">${q.id}. ${escapeLksHtml(q.pertanyaan)}</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pl-4">${opsiHtml}</div>
-            ${keyHtml}
-          </div>
-        `;
-      });
-      html += `</div>`;
-
-      html += `
-        <div class="space-y-4 pt-2">
-          <div class="px-3 py-2 rounded-lg bg-emerald-900 text-white text-xs sm:text-sm font-extrabold">
-            BAGIAN II: PG KOMPLEKS BENAR / SALAH • Berilah tanda centang (✓) pada kolom Benar (B) atau Salah (S)!
-          </div>
-      `;
-      bsList.forEach(q => {
-        const stim = q.stimulus
-          ? `<div class="mb-2 p-3 rounded-lg bg-slate-50 border-l-4 border-emerald-700 text-xs whitespace-pre-line leading-relaxed">${escapeLksHtml(q.stimulus)}</div>`
-          : '';
-        const rowsHtml = (q.pernyataan || []).map((p, idx) => `
-          <tr class="border-b border-slate-200">
-            <td class="p-2 text-xs">${subLetters[idx]}. ${escapeLksHtml(p.teks)}</td>
-            <td class="p-2 text-center font-bold text-xs">${includeKey && p.kunci === 'B' ? '✓' : '☐'}</td>
-            <td class="p-2 text-center font-bold text-xs">${includeKey && p.kunci === 'S' ? '✓' : '☐'}</td>
-          </tr>
-        `).join('');
-
-        html += `
-          <div class="lks-item pb-3 border-b border-slate-200">
-            ${stim}
-            <div class="text-xs sm:text-sm font-bold text-slate-900 mb-2">${q.id}. ${escapeLksHtml(q.pertanyaan)}</div>
-            <table class="w-full border border-slate-300 text-left">
-              <thead class="bg-slate-100">
-                <tr><th class="p-2 text-xs">Pernyataan</th><th class="p-2 text-center text-xs w-16">Benar</th><th class="p-2 text-center text-xs w-16">Salah</th></tr>
-              </thead>
-              <tbody>${rowsHtml}</tbody>
-            </table>
-          </div>
-        `;
-      });
-      html += `</div>`;
-
-      html += `
-        <div class="space-y-4 pt-2">
-          <div class="px-3 py-2 rounded-lg bg-emerald-900 text-white text-xs sm:text-sm font-extrabold">
-            BAGIAN III: URAIAN TERSTRUKTUR • Jawablah pertanyaan berikut dengan jelas dan tepat!
-          </div>
-      `;
-      urList.forEach(q => {
-        const stim = q.stimulus
-          ? `<div class="mb-2 p-3 rounded-lg bg-slate-50 border-l-4 border-emerald-700 text-xs whitespace-pre-line leading-relaxed">${escapeLksHtml(q.stimulus)}</div>`
-          : '';
-        const keyHtml = includeKey
-          ? `<div class="mt-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950"><strong>Pedoman Jawaban (Bobot ${q.bobot} poin):</strong> ${escapeLksHtml(q.kunci)}</div>`
-          : `<div class="mt-2 h-16 border border-dashed border-slate-300 rounded-lg bg-slate-50/50"></div>`;
-
-        html += `
-          <div class="lks-item pb-3 border-b border-slate-200">
-            ${stim}
-            <div class="text-xs sm:text-sm font-bold text-slate-900">${q.id}. ${escapeLksHtml(q.pertanyaan)}</div>
-            ${keyHtml}
-          </div>
-        `;
-      });
-      html += `</div></div>`;
-
-      return html;
     }
 
     // =========================================================================
-    // 15. PENGATURAN GURU & KONEKSI GOOGLE SHEETS (APPS SCRIPT)
+    // 15. PENGATURAN SISTEM, STATUS CLOUD & UNDUH INDEX.HTML SIAP GITHUB
     // =========================================================================
-    function saveTeacherKKM() {
-      const val = Number(document.getElementById('input-teacher-kkm').value);
-      if (!Number.isFinite(val) || val < 1 || val > 100) {
-        showToast('Masukkan nilai KKM antara 1 hingga 100.', 'warning');
-        return;
+    function updateLoginCloudPill() {
+      const pill = document.getElementById('cloud-status-pill');
+      if (!pill) return;
+      const cloudUrl = getCloudUrl();
+      if (cloudUrl) {
+        pill.textContent = '☁️ Terhubung Cloud';
+        pill.className = 'px-2.5 py-1 rounded-full bg-emerald-700 text-[11px] font-extrabold text-amber-300 border border-emerald-500';
+      } else {
+        pill.textContent = '⚠️ Mode Lokal';
+        pill.className = 'px-2.5 py-1 rounded-full bg-amber-500 text-[11px] font-extrabold text-emerald-950';
       }
-      safeSetStorage(CONFIG.STORAGE_KEYS.KKM, String(val));
-      renderDasborLksSiswa();
-      renderRekapPerKelas();
-      showToast(`KKM berhasil diperbarui menjadi ${val}.`, 'success');
     }
 
     function saveTeacherExamToken() {
@@ -3392,73 +3581,54 @@
       showToast(`Token masuk ujian berhasil diperbarui menjadi "${val}".`, 'success');
     }
 
-    async function saveCloudUrl() {
-      const url = (document.getElementById('input-cloud-url')?.value || '').trim();
-      safeSetStorage(CONFIG.STORAGE_KEYS.CLOUD_URL, url);
-      updateLoginCloudPill();
-      if (!url) {
-        document.getElementById('teacher-cloud-indicator').textContent = 'Mode Lokal';
-        showToast('URL Cloud dikosongkan. Sistem berjalan dalam Mode Lokal.', 'info');
+    function saveTeacherKKM() {
+      const val = Number(document.getElementById('input-teacher-kkm')?.value || 0);
+      if (!Number.isFinite(val) || val < 1 || val > 100) {
+        showToast('Masukkan nilai KKM yang valid antara 1 hingga 100.', 'warning');
         return;
       }
-      await syncFromCloud(true);
+      safeSetStorage(CONFIG.STORAGE_KEYS.KKM, String(val));
+      renderDasborLksSiswa();
+      renderRekapPerKelas();
+      showToast(`Nilai KKM berhasil diperbarui menjadi ${val}.`, 'success');
     }
 
-    function updateLoginCloudPill() {
-      const pill = document.getElementById('cloud-status-pill');
-      if (!pill) return;
-      if (getCloudUrl()) {
-        pill.textContent = '☁️ Terhubung Cloud';
-        pill.className = 'px-2.5 py-1 rounded-full bg-emerald-700 text-[11px] font-bold text-white';
+    function saveCloudUrl() {
+      const url = (document.getElementById('input-cloud-url')?.value || '').trim();
+      if (url && !url.startsWith('https://')) {
+        showToast('URL Google Apps Script harus diawali dengan https://', 'warning');
+        return;
+      }
+      safeSetStorage(CONFIG.STORAGE_KEYS.CLOUD_URL, url);
+      updateLoginCloudPill();
+      if (url) {
+        syncFromCloud(true);
       } else {
-        pill.textContent = '⚠️ Mode Lokal';
-        pill.className = 'px-2.5 py-1 rounded-full bg-amber-400 text-[11px] font-extrabold text-emerald-950';
+        showToast('URL Cloud dikosongkan (Mode Lokal aktif).', 'info');
       }
     }
 
     function downloadConfiguredHtml() {
-      const cloudUrl = getCloudUrl();
-      if (!cloudUrl) {
-        showToast('Masukkan dan simpan URL Web App Google Apps Script terlebih dahulu.', 'warning');
-        return;
-      }
-
       try {
-        const clone = document.documentElement.cloneNode(true);
-
-        // Pastikan tampilan awal pada file unduhan bersih berada di Portal Siswa
-        const headerEl = clone.querySelector('#main-header');
-        if (headerEl) headerEl.classList.remove('hidden');
-        const loginView = clone.querySelector('#view-login');
-        if (loginView) loginView.classList.remove('hidden');
-        ['#view-exam', '#view-receipt', '#view-teacher', '#modal-teacher-pin', '#modal-lks-viewer', '#modal-lks-print', '#custom-confirm-modal'].forEach(sel => {
-          const el = clone.querySelector(sel);
-          if (el) el.classList.add('hidden');
-        });
-        const toastEl = clone.querySelector('#toast-container');
-        if (toastEl) toastEl.innerHTML = '';
-
-        let htmlStr = '<!DOCTYPE html>\n' + clone.outerHTML;
-        const examToken = getExamToken();
+        const cloudUrl = getCloudUrl();
         const kkm = getTeacherKKM();
+        const examToken = getExamToken();
 
-        htmlStr = htmlStr
-          .replace(/DEFAULT_CLOUD_URL:\s*(['"`])[\s\S]*?\1/, `DEFAULT_CLOUD_URL: ${JSON.stringify(cloudUrl)}`)
-          .replace(/EXAM_TOKEN:\s*(['"`])[\s\S]*?\1/, `EXAM_TOKEN: ${JSON.stringify(examToken)}`)
-          .replace(/DEFAULT_KKM:\s*\d+/, `DEFAULT_KKM: ${kkm}`);
+        let html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        html = html.replace(/DEFAULT_CLOUD_URL:\s*'[^']*'/, `DEFAULT_CLOUD_URL: '${cloudUrl.replace(/'/g, "\\'")}'`);
+        html = html.replace(/DEFAULT_KKM:\s*\d+/, `DEFAULT_KKM: ${kkm}`);
+        html = html.replace(/EXAM_TOKEN:\s*'[^']*'/, `EXAM_TOKEN: '${examToken.replace(/'/g, "\\'")}'`);
 
-        const blob = new Blob([htmlStr], { type: 'text/html;charset=utf-8' });
+        const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
+        a.href = url;
         a.download = 'index.html';
         document.body.appendChild(a);
         a.click();
-        setTimeout(() => {
-          URL.revokeObjectURL(a.href);
-          a.remove();
-        }, 500);
-
-        showToast('File index.html (Siap GitHub) berhasil diunduh!', 'success');
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+        showToast('File index.html siap GitHub berhasil diunduh!', 'success');
       } catch (err) {
         console.error(err);
         showToast('Gagal membuat file unduhan index.html.', 'error');
@@ -3733,7 +3903,15 @@ function doGet(e) {
         const localResults = JSON.parse(safeGetStorage(CONFIG.STORAGE_KEYS.RESULTS, '[]'));
         const mergedById = new Map();
         localResults.forEach(r => { if (r && r.idBukti) mergedById.set(r.idBukti, r); });
-        res.records.forEach(r => { if (r && r.idBukti) mergedById.set(r.idBukti, r); });
+        res.records.forEach(r => {
+          if (!r || !r.idBukti) return;
+          const existingLocal = mergedById.get(r.idBukti);
+          // Pertahankan hasil koreksi uraian lokal apabila data cloud masih versi belum dikoreksi
+          if (existingLocal && existingLocal.uraianGraded && !r.uraianGraded) {
+            return;
+          }
+          mergedById.set(r.idBukti, r);
+        });
         safeSetStorage(CONFIG.STORAGE_KEYS.RESULTS, JSON.stringify(Array.from(mergedById.values())));
       }
 
